@@ -111,7 +111,7 @@ public static class Calc {
   public static Status ComBonus(Status s, Personagem p) { return new Status { Nivel = s.Nivel, StatusDano = s.StatusDano, Vida = s.Vida, Energia = s.Energia, Ataque = Math.Max(0, s.Ataque + p.BonusAtaque), Precisao = s.Precisao + p.BonusPrecisao, Critico = s.Critico + p.BonusCritico, Maestria = Math.Max(0, s.Maestria + p.BonusMaestria), Defesa = Math.Max(0, s.Defesa + p.BonusDefesa), Desvio = s.Desvio + p.BonusDesvio, DanoCritico = Math.Max(0, s.DanoCritico + p.BonusDanoCritico) }; }
   public static Status Memosprite(Status s) { return new Status { Nivel = s.Nivel, StatusDano = s.StatusDano, Vida = s.Vida * 3, Ataque = s.Ataque * 2, Precisao = s.Precisao / 2, Critico = s.Critico, Maestria = s.Maestria, Defesa = s.Defesa * 2, Desvio = s.Desvio / 2, DanoCritico = s.DanoCritico }; }
   public static int Nivel(IEnumerable<NivelXp> t, int xp) { return Math.Max(1, t.Where(n => xp >= n.Xp).Select(n => n.Nivel).DefaultIfEmpty(1).Max()); }
-  public static int Pontos(IEnumerable<NivelXp> t, int nivel, Personagem p) { return t.Where(n => n.Nivel <= nivel).Sum(n => n.Pontos) - p.Atributos.Sum(a => a - 5); }
+  public static int Pontos(IEnumerable<NivelXp> t, int nivel, Personagem p, int iniciais) { return iniciais + t.Where(n => n.Nivel <= nivel).Sum(n => n.Pontos) - p.Atributos.Sum(a => a - 5); }
   public static List<NivelXp> TabelaPadrao() { return Enumerable.Range(1, 20).Select(n => new NivelXp { Nivel = n, Xp = 50 * n * (n - 1), Pontos = n == 1 ? 0 : 3 }).ToList(); }
   public static string Efeito(string t, Status s) {
     t = Regex.Replace(t, @"(\d+)% da (?:sua )?Vida Máxima(?! do alvo)(?: do usuário)?", m => Arred(s.Vida * int.Parse(m.Groups[1].Value) / 100).ToString());
