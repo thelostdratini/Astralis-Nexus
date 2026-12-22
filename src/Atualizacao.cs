@@ -1,12 +1,12 @@
 using System; using System.Diagnostics; using System.IO; using System.Linq; using System.Net; using System.Reflection; using System.Security.Cryptography; using System.Text; using System.Threading;
 namespace Astralis {
-// Procura versão nova no GitHub do projeto, baixa, confere e troca o arquivo do programa. Não envia nenhum dado da ficha.
+// Procura versão nova nas releases do GitHub do projeto, baixa, confere e troca o arquivo do programa. Não envia nenhum dado da ficha.
 public class Atualizacao {
   public Version Numero; public string Resumo = "", Novidades = "";
 #if LOCAL
   static string Fonte { get { return Environment.GetEnvironmentVariable("ASTRALIS_FONTE"); } } // só na versão de teste
 #else
-  const string Fonte = "https://raw.githubusercontent.com/thelostdratini/Astralis-Nexus/main/";
+  const string Fonte = "https://github.com/thelostdratini/Astralis-Nexus/releases/latest/download/";
 #endif
   public static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
   static string Antigo { get { return Exe + ".antigo"; } }

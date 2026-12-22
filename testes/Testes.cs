@@ -1,7 +1,7 @@
 using System; using System.Globalization; using System.IO; using System.Linq; using Astralis;
 class Testes { static int f; static void Ok(bool c, string n) { if (!c) { f++; Console.WriteLine("FALHOU " + n); } }
 static int Main(string[] a) { CultureInfo.DefaultThreadCurrentCulture = System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
- var r = Regras.DeTexto(File.ReadAllText("res/regras.tsv")); var x = Regras.DePlanilha(a[0]);
+ var r = Regras.DeTexto(File.ReadAllText("res/regras.tsv")); var x = a.Length > 0 ? Regras.DePlanilha(a[0]) : r; // sem a planilha, só a parte de importar fica de fora
  Ok(r.Reacoes.Count == 45 && r.Armas.Count == 7 && r.Classes.Count == 6 && r.Habilidades.Count == 16 && r.Elementos.Count == 9, "contagens " + r.Reacoes.Count + " " + r.Armas.Count + " " + r.Habilidades.Count);
  Ok(x.Reacoes.Select(q => q.Nome + q.Dano).SequenceEqual(r.Reacoes.Select(q => q.Nome + q.Dano)) && x.Armas.SequenceEqual(r.Armas), "importar xlsx");
  Ok(Regras.DeTexto(x.ParaTexto()).Habilidades.Count == 16, "ida e volta");

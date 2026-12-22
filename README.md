@@ -6,7 +6,7 @@ Ficha de RPG do sistema **Astralis Nexus** em um programa para Windows, com comb
 
 ## Como usar
 
-1. Baixe o [`AstralisNexus.exe`](AstralisNexus.exe).
+1. Baixe o [`AstralisNexus.exe`](https://github.com/thelostdratini/Astralis-Nexus/releases/latest/download/AstralisNexus.exe).
 2. Abra. Não precisa instalar nada no Windows 10 ou 11.
 
 O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura digital.
@@ -15,7 +15,9 @@ O Windows pode avisar que o programa é desconhecido, porque ele não tem assina
 
 A partir da versão 1.1, o programa avisa ao abrir quando há versão nova. Clique em **Atualizar**: ele baixa, troca o arquivo e abre de novo. As fichas não mudam. Também dá para usar **Procurar atualização**, no fim do menu.
 
-Para isso, ele lê o arquivo `versao.txt` deste repositório. Nenhum dado das fichas é enviado.
+Quem ainda tem a 1.1, 1.2 ou 1.3 precisa baixar a 1.4 à mão uma vez. Depois disso, volta a ser automático.
+
+Para isso, o programa lê o arquivo `versao.txt` da última [release](https://github.com/thelostdratini/Astralis-Nexus/releases). Nenhum dado das fichas é enviado.
 
 ## Onde ficam as fichas
 
@@ -38,6 +40,12 @@ As fichas são salvas sozinhas em `Documentos\Astralis Nexus`. Elas ficam só no
 ## Compilar
 
 Dê dois cliques em `compilar.bat`. Ele usa o compilador do .NET Framework que já vem no Windows.
+
+O executável não fica no repositório. O GitHub compila e testa cada envio. Para lançar uma versão:
+
+1. Mude o `AssemblyVersion` em `src/App.cs`.
+2. Escreva a seção da versão em `NOVIDADES.md`.
+3. Envie uma tag com o mesmo número, como `v1.4`. O GitHub cria a release com o `AstralisNexus.exe`.
 
 | Pasta | Conteúdo |
 |---|---|

@@ -3,7 +3,7 @@ using System; using System.Collections.Generic; using System.Globalization; usin
 #if VELHA
 [assembly: AssemblyVersion("1.0.0.0")] // só para testar a atualização
 #else
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 #endif
 namespace Astralis {
 public class Config { public double BaseAcerto = .8; public bool Som = true; public string Bordas = ""; public int PontosIniciais = 40; public List<NivelXp> Niveis = new List<NivelXp>(); public string Regras; public string UltimoId; }

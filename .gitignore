@@ -5,6 +5,10 @@ config.xml
 *.bak
 *.xlsx
 fotos/
-teste_ui.exe
 *.antigo
 *.novo
+
+# o programa compilado fica nas releases, não no repositório
+*.exe
+release/
+casos.tsv

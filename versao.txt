@@ -1,3 +1,4 @@
-versao=1.3
-sha256=1ef692c3e4f44853fbaf4861e86a4fcb7dcca1f15fb89319bb7c992d2100ce7b
-novidades=Atri somado direto na rolagem da arma. Novas opções para remover ou deixar pretas a barra do topo e a de rolagem.
+Aviso fixo para quem ainda tem a versão 1.1, 1.2 ou 1.3. A partir da 1.4, o programa lê o versao.txt da release. Não precisa mudar este arquivo.
+versao=1.4
+sha256=0000000000000000000000000000000000000000000000000000000000000000
+novidades=Desta vez é preciso baixar à mão, o botão Atualizar não vai funcionar. Baixe em github.com/thelostdratini/Astralis-Nexus/releases e troque o arquivo. As fichas não mudam e as próximas atualizações voltam a ser automáticas.

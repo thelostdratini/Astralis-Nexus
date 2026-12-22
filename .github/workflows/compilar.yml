@@ -1,0 +1,79 @@
+name: Compilar
+
+# Todo envio para a main e todo pull request: compila e testa.
+# Tag vX.Y: além disso, cria a release com o AstralisNexus.exe.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compilar
+        shell: cmd
+        run: call compilar.bat
+
+      - name: Testar
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc -nologo -codepage:65001 -r:System.IO.Compression.dll -r:System.Xml.Linq.dll -out:testes.exe src\Nucleo.cs testes\Testes.cs
+          if ($LASTEXITCODE) { exit 1 }
+          & $csc -nologo -codepage:65001 -out:testesom.exe src\Som.cs testes\TesteSom.cs
+          if ($LASTEXITCODE) { exit 1 }
+          .\testes.exe
+          if ($LASTEXITCODE) { exit 1 }
+          .\testesom.exe 1000
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Preparar os arquivos da release
+        shell: pwsh
+        run: |
+          $v = [Reflection.AssemblyName]::GetAssemblyName("$PWD\AstralisNexus.exe").Version.ToString(2)
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "A tag $env:GITHUB_REF_NAME não combina com a versão $v do programa." }
+          $dentro = $false
+          $itens = @(foreach ($l in Get-Content NOVIDADES.md) {
+            if ($l -match '^## (.+)$') { $dentro = $Matches[1].Trim() -eq $v } elseif ($dentro -and $l.Trim()) { $l.Trim() }
+          })
+          if (-not $itens) { throw "Falta a seção '## $v' em NOVIDADES.md." }
+          $resumo = ($itens | ForEach-Object { $_ -replace '^- ', '' }) -join ' '
+          $sha = (Get-FileHash AstralisNexus.exe -Algorithm SHA256).Hash.ToLower()
+          New-Item -ItemType Directory release | Out-Null
+          Copy-Item AstralisNexus.exe release
+          # o programa instalado lê este arquivo para saber se há versão nova
+          "versao=$v`nsha256=$sha`nnovidades=$resumo`n" | Set-Content release/versao.txt -NoNewline -Encoding utf8NoBOM
+          $itens | Set-Content release/notas.md -Encoding utf8NoBOM
+          Get-Content release/versao.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AstralisNexus
+          path: release/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: AstralisNexus
+
+      - name: Criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" AstralisNexus.exe versao.txt --verify-tag --latest --title "Astralis Nexus ${GITHUB_REF_NAME#v}" --notes-file notas.md
