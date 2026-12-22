@@ -11,6 +11,14 @@ Ficha de RPG do sistema **Astralis Nexus** em um programa para Windows, com comb
 
 O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura digital.
 
+## Atualizar
+
+A partir da versão 1.1, o programa avisa ao abrir quando há versão nova. Clique em **Atualizar**: ele baixa, troca o arquivo e abre de novo. As fichas não mudam. Também dá para usar **Procurar atualização**, no fim do menu.
+
+Para isso, ele lê o arquivo `versao.txt` deste repositório. Nenhum dado das fichas é enviado.
+
+## Onde ficam as fichas
+
 As fichas são salvas sozinhas em `Documentos\Astralis Nexus`. Elas ficam só no seu computador.
 
 ## O que tem
@@ -33,7 +41,7 @@ Dê dois cliques em `compilar.bat`. Ele usa o compilador do .NET Framework que j
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | código: regras (`Nucleo.cs`), telas (`App.cs`), dados 3D (`Dados3D.cs`) e som (`Som.cs`) |
+| `src/` | código: regras (`Nucleo.cs`), telas (`App.cs`), dados 3D (`Dados3D.cs`), som (`Som.cs`) e atualização (`Atualizacao.cs`) |
 | `res/` | cenários, ícones, visual e regras do sistema |
 | `testes/` | testes das regras e do som |
 

@@ -6,3 +6,5 @@ config.xml
 *.xlsx
 fotos/
 teste_ui.exe
+*.antigo
+*.novo

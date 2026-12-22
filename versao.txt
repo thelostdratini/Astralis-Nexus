@@ -1,0 +1,3 @@
+versao=1.1
+sha256=a9142c87eff927f20af9da0437dd0271ec80b3888f67b48321387d71b0ce6e25
+novidades=Atualização dentro do programa e pontos de atributo em destaque.
