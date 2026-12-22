@@ -81,14 +81,14 @@ public static class Calc {
   public static readonly string[] Atributos = { "Força", "Destreza", "Resistência", "Inteligência", "Espírito", "Vitalidade" };
   public static readonly string[] SetNomes = { "Colar", "Luvas", "Relógio", "Peitoral", "Capa" };
   public static readonly string[] SetStatus = { "Vida", "Ataque", "Defesa", "Energia", "Precisão", "Desvio", "Maestria Elemental", "Crítico", "Dano Crítico" };
-  // ---- artefatos: 1 principal + secundários; cada secundário vale base x pontos colocados
+  // ---- artefatos: 1 principal + secundários; cada secundário vale base + base x pontos colocados
   public static readonly string[][] SetPrincipais = { new[] { "Vida" }, new[] { "Ataque" }, new[] { "Vida", "Ataque", "Defesa", "Energia", "Precisão", "Desvio", "Maestria Elemental" }, new[] { "Vida", "Ataque", "Defesa", "Energia", "Precisão", "Desvio", "Maestria Elemental" }, new[] { "Ataque", "Maestria Elemental", "Crítico", "Dano Crítico" } };
   // por status: principal 3, 4 e 5 estrelas; secundário 3, 4 e 5 estrelas
   static readonly Dictionary<string, double[]> artValor = new Dictionary<string, double[]> { {"Vida", new[] { 60, 80, 100, 17, 21, 28.0 }}, {"Ataque", new[] { 8, 16.5, 26, 2, 4, 8 }}, {"Defesa", new[] { 8, 16.5, 26, 2, 4, 8 }}, {"Maestria Elemental", new[] { 8, 16.5, 26, 2, 4, 8 }}, {"Energia", new[] { 6, 9, 12, 1.5, 2.5, 3.5 }}, {"Precisão", new[] { .09, .16, .24, .025, .04, .07 }}, {"Desvio", new[] { .09, .12, .22, .025, .035, .065 }}, {"Crítico", new[] { .16, .24, .32, .025, .04, .055 }}, {"Dano Crítico", new[] { .321, .482, .642, .05, .08, .11 }} };
   public static double ValorArtefato(string status, int estrelas, bool principal) { double[] v; return estrelas < 3 || estrelas > 5 || !artValor.TryGetValue(status ?? "", out v) ? 0 : v[estrelas - 3 + (principal ? 0 : 3)]; }
   public static int QtdSecundarios(int estrelas) { return estrelas == 3 ? 2 : estrelas == 4 ? 3 : estrelas == 5 ? 5 : 0; }
   // bônus de uma peça num status; sem estrelas, valem os números digitados na versão antiga
-  public static double SetPeca(Personagem p, int peca, int s) { var a = p.Artefatos[peca]; if (a.Estrelas == 0) return p.Set[peca * 9 + s]; var n = SetStatus[s]; return (a.Principal == n ? ValorArtefato(n, a.Estrelas, true) : 0) + Enumerable.Range(0, QtdSecundarios(a.Estrelas)).Where(i => a.Secundarios[i] == n).Sum(i => ValorArtefato(n, a.Estrelas, false) * a.Pontos[i]); }
+  public static double SetPeca(Personagem p, int peca, int s) { var a = p.Artefatos[peca]; if (a.Estrelas == 0) return p.Set[peca * 9 + s]; var n = SetStatus[s]; return (a.Principal == n ? ValorArtefato(n, a.Estrelas, true) : 0) + Enumerable.Range(0, QtdSecundarios(a.Estrelas)).Where(i => a.Secundarios[i] == n).Sum(i => ValorArtefato(n, a.Estrelas, false) * (1 + a.Pontos[i])); }
   public const int PontosPadrao = 5; public static int PontosLivres(Artefato a) { return a.Total - a.Pontos.Sum(); }
   // mantém a peça dentro das regras: principal permitido, secundários sem repetir e sem o principal, pontos só onde há status
   public static void Arrumar(Personagem p) {
