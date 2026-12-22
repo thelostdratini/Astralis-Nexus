@@ -2,6 +2,11 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 1.5
+
+- Memosprite com o dobro da Maestria Elemental.
+- O Atri da arma soma em dobro na rolagem do Memosprite.
+
 ## 1.4
 
 - As atualizações agora vêm das releases do GitHub.

@@ -101,6 +101,8 @@ public static class Calc {
   public static int Modificador(int a) { if (a <= 1) return -5; int[] t = { 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34, 37, 39 }, m = { -4, -3, -2, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 }; for (int i = 0; i < t.Length; i++) if (a <= t[i]) return m[i]; return 10; }
   // o Atri da arma entra direto na rolagem (1d6 + Atri + conta), e não no Ataque ou na Maestria
   public static string DadosArma(Personagem p) { int a = Arred(p.Atri); return p.Dados + (a == 0 ? "" : " + " + a); }
+  // o Memosprite soma o Atri da arma em dobro
+  public static string DadosMemo(Personagem p) { int a = Arred(p.Atri) * 2; return p.MemoDados + (a == 0 ? "" : " + " + a); }
   public static Status Status(Personagem p, Regras r, int nivel) {
     int L = r.LinhaArma[p.Arma]; Func<char, double> soma = c => Enumerable.Range(0, 6).Sum(i => p.Atributos[i] * r.N(c.ToString() + (L + i))); Func<char, double> duas = c => Enumerable.Range(0, 2).Sum(i => p.Atributos[i] * r.N(c.ToString() + (L + i)));
     Func<int, double> set = s => Enumerable.Range(0, 5).Sum(k => SetPeca(p, k, s)); var b = r.BonusClasse[p.Classe]; var tipo = Tipo(p, r);
@@ -111,7 +113,7 @@ public static class Calc {
   // bônus temporários, na ordem do quadro Status
   public static double[] Bonus(Personagem p) { return new[] { p.BonusAtaque, p.BonusPrecisao, p.BonusCritico, p.BonusMaestria, p.BonusDefesa, p.BonusDesvio, p.BonusDanoCritico }; }
   public static Status ComBonus(Status s, Personagem p) { return new Status { Nivel = s.Nivel, StatusDano = s.StatusDano, Vida = s.Vida, Energia = s.Energia, Ataque = Math.Max(0, s.Ataque + p.BonusAtaque), Precisao = s.Precisao + p.BonusPrecisao, Critico = s.Critico + p.BonusCritico, Maestria = Math.Max(0, s.Maestria + p.BonusMaestria), Defesa = Math.Max(0, s.Defesa + p.BonusDefesa), Desvio = s.Desvio + p.BonusDesvio, DanoCritico = Math.Max(0, s.DanoCritico + p.BonusDanoCritico) }; }
-  public static Status Memosprite(Status s) { return new Status { Nivel = s.Nivel, StatusDano = s.StatusDano, Vida = s.Vida * 3, Ataque = s.Ataque * 2, Precisao = s.Precisao / 2, Critico = s.Critico, Maestria = s.Maestria, Defesa = s.Defesa * 2, Desvio = s.Desvio / 2, DanoCritico = s.DanoCritico }; }
+  public static Status Memosprite(Status s) { return new Status { Nivel = s.Nivel, StatusDano = s.StatusDano, Vida = s.Vida * 3, Ataque = s.Ataque * 2, Precisao = s.Precisao / 2, Critico = s.Critico, Maestria = s.Maestria * 2, Defesa = s.Defesa * 2, Desvio = s.Desvio / 2, DanoCritico = s.DanoCritico }; }
   public static int Nivel(IEnumerable<NivelXp> t, int xp) { return Math.Max(1, t.Where(n => xp >= n.Xp).Select(n => n.Nivel).DefaultIfEmpty(1).Max()); }
   public static int Pontos(IEnumerable<NivelXp> t, int nivel, Personagem p, int iniciais) { return iniciais + t.Where(n => n.Nivel <= nivel).Sum(n => n.Pontos) - p.Atributos.Sum(a => a - 5); }
   public static List<NivelXp> TabelaPadrao() { return Enumerable.Range(1, 20).Select(n => new NivelXp { Nivel = n, Xp = 50 * n * (n - 1), Pontos = n == 1 ? 0 : 3 }).ToList(); }
