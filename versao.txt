@@ -1,3 +1,3 @@
-versao=1.2
-sha256=60b3f5fde9a4a9d128d5db414057b5d8f9a3076e9c7ca376c836efbbb7cf3283
-novidades=40 pontos iniciais para distribuir nos atributos.
+versao=1.3
+sha256=1ef692c3e4f44853fbaf4861e86a4fcb7dcca1f15fb89319bb7c992d2100ce7b
+novidades=Atri somado direto na rolagem da arma. Novas opções para remover ou deixar pretas a barra do topo e a de rolagem.

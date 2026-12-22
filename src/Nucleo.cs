@@ -99,13 +99,15 @@ public static class Calc {
       if (a.Total < 0) a.Total = Math.Max(PontosPadrao, a.Pontos.Sum()); } } // peça nova ou salva quando os pontos eram um total só
   public static int Arred(double v) { return (int)Math.Round((decimal)Math.Round(v, 9), MidpointRounding.AwayFromZero); }
   public static int Modificador(int a) { if (a <= 1) return -5; int[] t = { 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34, 37, 39 }, m = { -4, -3, -2, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 }; for (int i = 0; i < t.Length; i++) if (a <= t[i]) return m[i]; return 10; }
+  // o Atri da arma entra direto na rolagem (1d6 + Atri + conta), e não no Ataque ou na Maestria
+  public static string DadosArma(Personagem p) { int a = Arred(p.Atri); return p.Dados + (a == 0 ? "" : " + " + a); }
   public static Status Status(Personagem p, Regras r, int nivel) {
     int L = r.LinhaArma[p.Arma]; Func<char, double> soma = c => Enumerable.Range(0, 6).Sum(i => p.Atributos[i] * r.N(c.ToString() + (L + i))); Func<char, double> duas = c => Enumerable.Range(0, 2).Sum(i => p.Atributos[i] * r.N(c.ToString() + (L + i)));
-    Func<int, double> set = s => Enumerable.Range(0, 5).Sum(k => SetPeca(p, k, s)); var b = r.BonusClasse[p.Classe]; var tipo = Tipo(p, r); double meio = tipo == "Maestria Elemental e Ataque" ? p.Atri / 2 : 0;
+    Func<int, double> set = s => Enumerable.Range(0, 5).Sum(k => SetPeca(p, k, s)); var b = r.BonusClasse[p.Classe]; var tipo = Tipo(p, r);
     return new Status { Nivel = nivel, StatusDano = tipo,
       Vida = soma('L') + r.VidaNivel * nivel + set(0) + b[0], Energia = soma('J') + r.EnergiaNivel * nivel + set(3) + b[1],
-      Ataque = 5 + nivel + duas('C') + (tipo == "Ataque" ? p.Atri : meio) + set(1), Precisao = .05 + duas('D') + set(4) + b[2], Critico = .05 + duas('E') + set(7),
-      Maestria = 5 + nivel + soma('I') + (tipo == "Maestria Elemental" ? p.Atri : meio) + set(6) + b[3], Defesa = 5 + nivel + soma('G') + set(2) + b[4], Desvio = .05 + soma('F') + set(5), DanoCritico = .5 + set(8) + b[5] }; }
+      Ataque = 5 + nivel + duas('C') + set(1), Precisao = .05 + duas('D') + set(4) + b[2], Critico = .05 + duas('E') + set(7),
+      Maestria = 5 + nivel + soma('I') + set(6) + b[3], Defesa = 5 + nivel + soma('G') + set(2) + b[4], Desvio = .05 + soma('F') + set(5), DanoCritico = .5 + set(8) + b[5] }; }
   // bônus temporários, na ordem do quadro Status
   public static double[] Bonus(Personagem p) { return new[] { p.BonusAtaque, p.BonusPrecisao, p.BonusCritico, p.BonusMaestria, p.BonusDefesa, p.BonusDesvio, p.BonusDanoCritico }; }
   public static Status ComBonus(Status s, Personagem p) { return new Status { Nivel = s.Nivel, StatusDano = s.StatusDano, Vida = s.Vida, Energia = s.Energia, Ataque = Math.Max(0, s.Ataque + p.BonusAtaque), Precisao = s.Precisao + p.BonusPrecisao, Critico = s.Critico + p.BonusCritico, Maestria = Math.Max(0, s.Maestria + p.BonusMaestria), Defesa = Math.Max(0, s.Defesa + p.BonusDefesa), Desvio = s.Desvio + p.BonusDesvio, DanoCritico = Math.Max(0, s.DanoCritico + p.BonusDanoCritico) }; }
