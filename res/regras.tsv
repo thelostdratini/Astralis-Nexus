@@ -1,0 +1,943 @@
+A1	Armas:
+B1	Atributo
+C1	Ataque
+D1	Precisão
+E1	Crítico
+F1	Desvio
+G1	Defesa
+H1	Resist. Efeitos
+I1	Maestria
+J1	Energia
+K1	Reg. Energia
+L1	Vida
+M1	Reg. Vida
+A2	Arco
+B2	Força
+C2	0
+D2	0
+E2	0
+F2	0
+G2	0
+H2	0
+I2	0
+J2	0
+K2	0
+L2	0
+M2	0
+B3	Destreza
+C3	1.2
+D3	0.01
+E3	5.0000000000000001E-3
+F3	8.0000000000000002E-3
+G3	0
+H3	0
+I3	0
+J3	0
+K3	0
+L3	0
+M3	0
+B4	Resistência
+C4	0
+D4	0
+E4	0
+F4	0
+G4	0.2
+H4	5.0000000000000001E-3
+I4	0
+J4	0
+K4	0
+L4	0
+M4	0
+B5	Inteligência
+C5	0
+D5	0
+E5	0
+F5	0
+G5	0
+H5	0
+I5	0.6
+J5	0
+K5	0
+L5	0
+M5	0
+B6	Espírito
+C6	0
+D6	0
+E6	0
+F6	0
+G6	0
+H6	0
+I6	0.6
+J6	2
+K6	5.0000000000000001E-3
+L6	0
+M6	0
+B7	Vitalidade
+C7	0
+D7	0
+E7	0
+F7	0
+G7	0
+H7	0
+I7	0
+J7	0
+K7	0
+L7	5
+M7	5.0000000000000001E-3
+A9	Catalizador Arcano
+B9	Força
+C9	0.3
+D9	0
+E9	0
+F9	0
+G9	0
+H9	0
+I9	0
+J9	0
+K9	0
+L9	0
+M9	0
+B10	Destreza
+C10	0.3
+D10	5.0000000000000001E-3
+E10	3.0000000000000001E-3
+F10	3.0000000000000001E-3
+G10	0
+H10	0
+I10	0
+J10	0
+K10	0
+L10	0
+M10	0
+B11	Resistência
+C11	0
+D11	0
+E11	0
+F11	0
+G11	0.5
+H11	5.0000000000000001E-3
+I11	0
+J11	0
+K11	0
+L11	0
+M11	0
+B12	Inteligência
+C12	0
+D12	0
+E12	0
+F12	0
+G12	0
+H12	0
+I12	1.2
+J12	0
+K12	0
+L12	0
+M12	0
+B13	Espírito
+C13	0
+D13	0
+E13	0
+F13	0
+G13	0
+H13	0
+I13	1.8
+J13	5
+K13	5.0000000000000001E-3
+L13	0
+M13	0
+B14	Vitalidade
+C14	0
+D14	0
+E14	0
+F14	0
+G14	0
+H14	0
+I14	0
+J14	0
+K14	0
+L14	5
+M14	5.0000000000000001E-3
+A16	 Catalizador de Combate
+B16	Força
+C16	0.3
+D16	0
+E16	0
+F16	0
+G16	0
+H16	0
+I16	0
+J16	0
+K16	0
+L16	0
+M16	0
+B17	Destreza
+C17	1.2
+D17	5.0000000000000001E-3
+E17	4.0000000000000001E-3
+F17	5.0000000000000001E-3
+G17	0
+H17	0
+I17	0
+J17	0
+K17	0
+L17	0
+M17	0
+B18	Resistência
+C18	0
+D18	0
+E18	0
+F18	0
+G18	0.5
+H18	0
+I18	0
+J18	0
+K18	0
+L18	0
+M18	0
+B19	Inteligência
+C19	0
+D19	0
+E19	0
+F19	0
+G19	0
+H19	5.0000000000000001E-3
+I19	0.5
+J19	0
+K19	0
+L19	0
+M19	0
+B20	Espírito
+C20	0
+D20	0
+E20	0
+F20	0
+G20	0
+H20	0
+I20	1.2
+J20	2
+K20	5.0000000000000001E-3
+L20	0
+M20	0
+B21	Vitalidade
+C21	0
+D21	0
+E21	0
+F21	0
+G21	0
+H21	0
+I21	0
+J21	0
+K21	0
+L21	8
+M21	5.0000000000000001E-3
+A23	Catalizador de Condução
+B23	Força
+C23	0
+D23	0
+E23	0
+F23	0
+G23	0
+H23	0
+I23	0
+J23	0
+K23	0
+L23	0
+M23	0
+B24	Destreza
+C24	0.6
+D24	5.0000000000000001E-3
+E24	3.0000000000000001E-3
+F24	3.0000000000000001E-3
+G24	0
+H24	0
+I24	0
+J24	0
+K24	0
+L24	0
+M24	0
+B25	Resistência
+C25	0
+D25	0
+E25	0
+F25	0
+G25	0.5
+H25	5.0000000000000001E-3
+I25	0
+J25	0
+K25	0
+L25	0
+M25	0
+B26	Inteligência
+C26	0
+D26	0
+E26	0
+F26	0
+G26	0
+H26	0
+I26	1
+J26	0
+K26	0
+L26	0
+M26	0
+B27	Espírito
+C27	0
+D27	0
+E27	0
+F27	0
+G27	0
+H27	0
+I27	1.2
+J27	4
+K27	5.0000000000000001E-3
+L27	0
+M27	0
+B28	Vitalidade
+C28	0
+D28	0
+E28	0
+F28	0
+G28	0
+H28	0
+I28	0
+J28	0
+K28	0
+L28	6
+M28	5.0000000000000001E-3
+A30	 Espada
+B30	Força
+C30	1.2
+D30	0
+E30	0
+F30	0
+G30	0
+H30	0
+I30	0
+J30	0
+K30	0
+L30	0
+M30	0
+B31	Destreza
+C31	0.8
+D31	5.0000000000000001E-3
+E31	2E-3
+F31	3.0000000000000001E-3
+G31	0
+H31	0
+I31	0
+J31	0
+K31	0
+L31	0
+M31	0
+B32	Resistência
+C32	0
+D32	0
+E32	0
+F32	0
+G32	0.5
+H32	5.0000000000000001E-3
+I32	0
+J32	0
+K32	0
+L32	0
+M32	0
+B33	Inteligência
+C33	0
+D33	0
+E33	0
+F33	0
+G33	0
+H33	0
+I33	0.3
+J33	0
+K33	0
+L33	0
+M33	0
+B34	Espírito
+C34	0
+D34	0
+E34	0
+F34	0
+G34	0
+H34	0
+I34	0.3
+J34	3
+K34	5.0000000000000001E-3
+L34	0
+M34	0
+B35	Vitalidade
+C35	0
+D35	0
+E35	0
+F35	0
+G35	0
+H35	0
+I35	0
+J35	0
+K35	0
+L35	8
+M35	5.0000000000000001E-3
+A37	Espadão
+B37	Força
+C37	2
+D37	2E-3
+E37	0
+F37	0
+G37	0
+H37	0
+I37	0
+J37	0
+K37	0
+L37	0
+M37	0
+B38	Destreza
+C38	0
+D38	2E-3
+E38	2E-3
+F38	1E-3
+G38	0
+H38	0
+I38	0
+J38	0
+K38	0
+L38	0
+M38	0
+B39	Resistência
+C39	0
+D39	0
+E39	0
+F39	0
+G39	1
+H39	0.01
+I39	0
+J39	0
+K39	0
+L39	0
+M39	0
+B40	Inteligência
+C40	0
+D40	0
+E40	0
+F40	0
+G40	0
+H40	0
+I40	0.2
+J40	0
+K40	0
+L40	0
+M40	0
+B41	Espírito
+C41	0
+D41	0
+E41	0
+F41	0
+G41	0
+H41	0
+I41	0.2
+J41	3
+K41	5.0000000000000001E-3
+L41	0
+M41	0
+B42	Vitalidade
+C42	0
+D42	0
+E42	0
+F42	0
+G42	0
+H42	0
+I42	0
+J42	0
+K42	0
+L42	12
+M42	8.9999999999999993E-3
+A44	Lança
+B44	Força
+C44	0.7
+D44	0
+E44	0
+F44	0
+G44	0
+H44	0
+I44	0
+J44	0
+K44	0
+L44	0
+M44	0
+B45	Destreza
+C45	1.2
+D45	7.0000000000000001E-3
+E45	6.0000000000000001E-3
+F45	5.0000000000000001E-3
+G45	0
+H45	0
+I45	0
+J45	0
+K45	0
+L45	0
+M45	0
+B46	Resistência
+C46	0
+D46	0
+E46	0
+F46	0
+G46	0.4
+H46	5.0000000000000001E-3
+I46	0
+J46	0
+K46	0
+L46	0
+M46	0
+B47	Inteligência
+C47	0
+D47	0
+E47	0
+F47	0
+G47	0
+H47	0
+I47	0.4
+J47	0
+K47	0
+L47	0
+M47	0
+B48	Espírito
+C48	0
+D48	0
+E48	0
+F48	0
+G48	0
+H48	0
+I48	0.4
+J48	2
+K48	5.0000000000000001E-3
+L48	0
+M48	0
+B49	Vitalidade
+C49	0
+D49	0
+E49	0
+F49	0
+G49	0
+H49	0
+I49	0
+J49	0
+K49	0
+L49	7
+M49	5.0000000000000001E-3
+A51	Arma
+B51	Status do Dano
+D51	Escalonamento
+E51	Aproveitamento
+A52	Arco
+B52	Ataque
+D52	SSS
+E52	1.5
+A53	Espada
+B53	Ataque
+D53	SS
+E53	1.2
+A54	Espadão
+B54	Ataque
+D54	S
+E54	1
+A55	Lança
+B55	Ataque
+D55	A
+E55	0.9
+A56	Catalizador Arcano
+B56	Maestria Elemental
+D56	B
+E56	0.75
+A57	Catalizador de Combate
+B57	Maestria Elemental e Ataque
+D57	C
+E57	0.5
+A58	Catalizador de Condução
+B58	Maestria Elemental
+D58	D
+E58	0.25
+D59	E
+E59	0.1
+C60	Vida
+A61	Visão:
+C61	10
+A62	Anemo
+C62	5
+A63	Cryo
+A64	Dendro
+A65	Electro
+A66	Geo
+A67	Hydro
+A68	Imaginário
+A69	Pyro
+A70	Quantum
+A75	Elemento 1
+B75	Elemento 2
+C75	Reação
+D75	Dano
+E75	Efeito
+A76	❄️Cryo❄️
+B76	❄️Cryo❄️
+C76	Zero Absoluto
+D76	4d6 Cryo
+E76	Aplica Geada e reduz a defesa pela metade por 2 turnos. Se o alvo já possuir Geada, fica Congelado por 1 turno.
+A77	❄️Cryo❄️
+B77	🔥 Pyro🔥
+C77	Derreter
+D77	2d8 + 100% Maestria
+E77	Remove Cryo e Congelamento.
+A78	❄️Cryo❄️
+B78	💧Hydro💧
+C78	Congelamento
+D78	2d6 + 50% Maestria
+E78	Congela por 2 turno, impede deslocamento e reduz o Desvio em 20%. Ao receber um ataque, causa Estilhaçar: 2d6 de dano Físico.
+A79	❄️Cryo❄️
+B79	⚡Electro⚡
+C79	Supercondutor
+D79	3d4 + 50% Maestria
+E79	Reduz o Desvio em 20% e aplica 1 Marca Carregada.
+A80	❄️Cryo❄️
+B80	⛰️Geo⛰️
+C80	Prisão Glacial
+D80	2d6 + 50% Maestria
+E80	Aplica Petrificação, além de imobilizar o alvo por 1 turno. Ao receber um ataque, ativa Estilhaçar, causando 2d6 de Dano Físico
+A81	❄️Cryo❄️
+B81	🌪️Anemo🌪️
+C81	Redemoinho: Geada
+D81	1d6 + 3d4 Cryo
+E81	Espalha Cryo e seu efeito de redução de Velocidade.
+A82	❄️Cryo❄️
+B82	🌿Dendro🌿
+C82	Floresta Congelada
+D82	2d6 + 50% Maestria
+E82	Aplica Afinidade Elemental. O alvo fica Enraizado por 1 turno e recebe
+A83	❄️Cryo❄️
+B83	🌌Quantum🌌
+C83	Ruptura
+D83	2d8 + 75% Maestria
+E83	Os próximos 3 ataques ignoram Armadura, Resistências e Redução de Dano.
+A84	❄️Cryo❄️
+B84	✨Imaginário✨
+C84	Selamento Absoluto
+D84	2d6 Cryo + 2d6 Imaginário
+E84	Enquanto o efeito estiver ativo, o alvo não pode utilizar Habilidades Elementais.
+A85	🔥 Pyro🔥
+B85	🔥 Pyro🔥
+C85	Explosão Ígnea
+D85	4d6
+E85	Aplica Queimadura e deixa chamas no terreno por 2 turnos.
+A86	🔥 Pyro🔥
+B86	💧Hydro💧
+C86	Vaporizar
+D86	2d10 + 75% Maestria
+E86	O aliado com menos Vida recupera Vida igual a 25% do dano causado.
+A87	🔥 Pyro🔥
+B87	⚡Electro⚡
+C87	Sobrecarga
+D87	3d6 + 75% Maestria
+E87	Empurra o alvo 3 metros. Pode consumir Marcas Carregadas para causar +1d6 de dano por Marca.
+A88	🔥 Pyro🔥
+B88	⛰️Geo⛰️
+C88	Erupção
+D88	3d6
+E88	Aplica Queimadura e cria uma área de lava por 2 turnos, causando 1d6 de Dano Pyro por turno aos inimigos na área e tornando o terreno difícil.
+A89	🔥 Pyro🔥
+B89	🌪️Anemo🌪️
+C89	Redemoinho: Chamas
+D89	1d8 + 3d4 Pyro
+E89	Espalha Queimadura.
+A90	🔥 Pyro🔥
+B90	🌿Dendro🌿
+C90	Queimadura
+D90	2d8
+E90	Aplica Queimadura por 3 turnos, causando 1d6 de Dano Pyro + 50% da Maestria no final de cada turno.
+A91	🔥 Pyro🔥
+B91	🌌Quantum🌌
+C91	Colapso Estelar
+D91	3d8 + 75% Maestria
+E91	Armazena o dano em Divergência e o libera no próximo turno ignorando Resistências.
+A92	🔥 Pyro🔥
+B92	✨Imaginário✨
+C92	Purificação Ardente
+D92	2d8
+E92	Remove todos os efeitos positivos do alvo, aplica Impedimento Imaginário e reduz o Ataque em 20% enquanto durar.
+A93	💧Hydro💧
+B93	💧Hydro💧
+C93	Maré Suprema
+D93	4d6
+E93	Cura todos os aliados em 3d6, ativa Inundar imediatamente e concede +10% de Velocidade por 2 turnos.
+A94	💧Hydro💧
+B94	⚡Electro⚡
+C94	Eletricamente Carregado
+D94	2d6 + 1d6 Electro por 3 turnos
+E94	Pode atingir inimigos próximos e interage com Carregado e Inundar.
+A95	💧Hydro💧
+B95	⛰️Geo⛰️
+C95	Fonte Cristalina
+D95	-
+E95	Cria uma fonte por 3 turnos. Aliados em até 4 metros recuperam 1d6 de Vida no início do turno e recebem +25 de Defesa.
+A96	💧Hydro💧
+B96	🌪️Anemo🌪️
+C96	Redemoinho: Maré
+D96	1d6
+E96	Espalha Inundar, cura aliados em 1d6 e remove Queimadura.
+A97	💧Hydro💧
+B97	🌿Dendro🌿
+C97	Florescimento
+D97	2d6
+E97	Cria uma Flor Espiritual por 2 turnos. Aliados próximos recuperam 2d6 de Vida.
+A98	💧Hydro💧
+B98	🌌Quantum🌌
+C98	Reflexo Temporal
+D98	2d6
+E98	Escolha um aliado. No início do próximo turno ele recupera toda a Vida perdida desde a ativação e remove 1 efeito negativo.
+A99	💧Hydro💧
+B99	✨Imaginário✨
+C99	Água Sagrada
+D99	2d8 + 50% Maestria
+E99	Cura todos os aliados em 2d6 , remove 1 efeito negativo e concede +20% de Resistência Elemental por 2 turnos.
+A100	⚡Electro⚡
+B100	⚡Electro⚡
+C100	Tempestade Elétrica
+D100	4d6
+E100	Aplica 3 Marcas Carregadas. Se atingir o limite de Marcas, ativa a Descarga imediatamente.
+A101	⚡Electro⚡
+B101	⛰️Geo⛰️
+C101	Campo Magnético
+D101	2d8
+E101	Reduz o Desvio em 25% e a Velocidade em 20%. Alvos com armadura metálica recebem +25% de dano. Aplica 1 Marca Carregada.
+A102	⚡Electro⚡
+B102	🌪️Anemo🌪️
+C102	Redemoinho: Tempestade
+D102	1d8 + 3d4 Electro
+E102	Espalha Carregado e aplica 1 Marca Carregada aos alvos.
+A103	⚡Electro⚡
+B103	🌿Dendro🌿
+C103	Aceleração
+D103	2d6 + 50% Maestria
+E103	Aumeta o dano em 25%
+A104	⚡Electro⚡
+B104	🌌Quantum🌌
+C104	Sobrecarga Quântica
+D104	2d8
+E104	Aplica 2 Marcas Carregadas. Durante Divergência, as Marcas não podem ser removidas. Consumi-las provoca Ruptura.
+A105	⚡Electro⚡
+B105	✨Imaginário✨
+C105	Julgamento Divino
+D105	2d6 Electro + 2d6 Imaginário
+E105	Aplica 2 Marcas Carregadas, Impedimento Imaginário e reduz a Precisão em 20%.
+A106	⛰️Geo⛰️
+B106	⛰️Geo⛰️
+C106	Ressonância Rochosa
+D106	3d6
+E106	Aliados em até 6 metros recebem +20 de Defesa por 2 turnos.
+A107	⛰️Geo⛰️
+B107	🌪️Anemo🌪️
+C107	Tempestade de Areia
+D107	2d6
+E107	Reduz a Precisão dos inimigos em 20%.
+A108	⛰️Geo⛰️
+B108	🌿Dendro🌿
+C108	Jardim Petrificado
+D108	3d4
+E108	Cria uma área de raízes petrificadas e reduz o deslocamento em 50%.
+A109	⛰️Geo⛰️
+B109	🌌Quantum🌌
+C109	Colapso Tectônico
+D109	2d10
+E109	Cria uma área instável por 2 turnos, aplica Divergência e transforma o local em terreno difícil.
+A110	⛰️Geo⛰️
+B110	✨Imaginário✨
+C110	Fortaleza Divina
+D110	-
+E110	Cria um Escudo igual a 150% da Maestria, reduz o dano recebido em 30% e concede imunidade a empurrões e deslocamentos.
+A111	🌪️Anemo🌪️
+B111	🌪️Anemo🌪️
+C111	Furacão
+D111	3d6
+E111	Puxa inimigos em até 6 metros para o centro e depois empurra os sobreviventes 2 metros. Ativa Espalhar automaticamente.
+A112	🌪️Anemo🌪️
+B112	🌿Dendro🌿
+C112	Redemoinho: Pólen
+D112	1d6
+E112	cria vegetação por 2 turnos e aliados recuperam 1d6 de Vida no final do turno.
+A113	🌪️Anemo🌪️
+B113	🌌Quantum🌌
+C113	Tempestade Dimensional
+D113	2d6
+E113	Permite teleporte de até 6 metros e reduz a Precisão dos inimigos em 20%.
+A114	🌪️Anemo🌪️
+B114	✨Imaginário✨
+C114	Ventos Celestiais
+D114	4d6 + 50% Maestria
+E114	Inimigos recebem Impedimento Imaginário por 2 turnos.
+A115	🌿Dendro🌿
+B115	🌿Dendro🌿
+C115	Floresta Ancestral
+D115	4d6
+E115	Mais 50 de Mestira para aliados.
+A116	🌿Dendro🌿
+B116	🌌Quantum🌌
+C116	Parasita Dimensional
+D116	2d8 + 75% Maestria
+E116	Por 3 turnos retira 5% da Vida Máxima do alvo no início do turno. O usuário recupera metade do dano causado. Conta como Dano de Ruptura.
+A117	🌿Dendro🌿
+B117	✨Imaginário✨
+C117	Árvore Sagrada
+D117	-
+E117	Invoca uma árvore por 3 turnos. Aliados em até 6 metros recuperam 2d6 de Vida por turno, recebem +20% de Resistência Mágica e removem 1 efeito negativo por turno.
+A118	🌌Quantum🌌
+B118	🌌Quantum🌌
+C118	Horizonte de Eventos
+D118	4d8
+E118	Aplica Divergência a todos os alvos. No fim do próximo turno, todo o dano acumulado é liberado em dobro como Dano de Ruptura, ignorando Armadura, Resistências e Reduções.
+A119	🌌Quantum🌌
+B119	✨Imaginário✨
+C119	Singularidade
+D119	3d10 + 100% Maestria
+E119	Cria uma área de 5 metros por 2 turnos. Inimigos recebem 20% menos cura e todo dano causado dentro da área se transforma em Dano de Ruptura.
+A120	✨Imaginário✨
+B120	✨Imaginário✨
+C120	Manifestação Absoluta
+D120	-
+E120	Inimigos recebem Impedimento Imaginário por 1d6 + 2 turnos. Aliados recuperam 3d8 de Vida e recebem +20% de Ataque, Defesa e Precisão por 2 turnos.
+A125	Abundância
+A126	A Caça
+A127	Harmonia
+A128	Inexistência
+A129	Preservação
+A130	Recordação
+A132	Masculino
+A133	Feminino
+A136	Classe
+B136	Vida
+C136	Energia
+D136	Precisão
+E136	Maestria
+F136	Defesa
+G136	Dano Crítico
+A137	Abundância
+B137	50
+C137	10
+D137	0
+E137	0
+F137	0
+G137	0
+A138	A Caça
+B138	0
+C138	0
+D138	0.1
+E138	0
+F138	0
+G138	0.3
+A139	Harmonia
+B139	0
+C139	15
+D139	0.05
+E139	0
+F139	0
+G139	0
+A140	Inexistência
+B140	0
+C140	0
+D140	0.05
+E140	10
+F140	0
+G140	0
+A141	Preservação
+B141	25
+C141	0
+D141	0
+E141	0
+F141	40
+G141	0
+A142	Recordação
+B142	0
+C142	10
+D142	0
+E142	10
+F142	0
+G142	0
+A144	Classe
+B144	Habilidade
+C144	Tipo
+D144	Custo
+E144	Efeito
+A145	Abundância
+B145	Bênção de Ethéria
+C145	Passiva
+D145	0
+E145	Quando sua Vida chegar a 0, a Bênção de Ethéria reage automaticamente e impede sua queda. Você retorna à vida e recupera 6d8 + 50% da sua Vida Máxima. Limite: 1 vez por Descanso Longo.
+A146	Abundância
+B146	Pulso Restaurador
+C146	Ativa
+D146	5
+E146	Você canaliza seu elemento sobre as feridas de um aliado, restaurando rapidamente sua força vital. Cura: 4d8 + 25% da Vida Máxima do usuário. Pode ser utilizada em você mesmo.
+A147	Abundância
+B147	Dádiva Vital
+C147	Ativa
+D147	6
+E147	Você envolve um aliado em uma aura elemental restauradora durante 3 turnos. No início de cada turno, o alvo recupera 2d6 + 10% da Vida Máxima do usuário. Pode ser utilizada em você mesmo.
+A148	A Caça
+B148	Marca do Predador
+C148	Ativa
+D148	5
+E148	Você escolhe um inimigo e o transforma em sua Presa. Ao marcar o alvo, você causa 2d6 de dano adicional. Enquanto o alvo estiver marcado, você recebe +10% de Precisão contra ele. A marca permanece por 3 turnos. Você só pode possuir 1 Presa marcada por vez. Marcar outro inimigo remove a marca anterior.
+A149	A Caça
+B149	Golpe Oportunista
+C149	Ativa
+D149	7
+E149	Você identifica uma abertura na defesa de sua Presa e desfere um ataque preciso. Realize um ataque contra o inimigo marcado. Esse ataque recebe +20% de Chance de Crítico e +2d6 de dano. Se o ataque for um Crítico, causa adicionalmente +2d8 de dano. Se a Presa estiver com 50% ou menos de Vida, esse dano adicional aumenta para +3d8 de dano. Golpe Oportunista só pode ser utilizado contra sua Presa.
+A150	Harmonia
+B150	Ressonância Inspiradora
+C150	Ativa
+D150	6
+E150	Você fortalece um aliado com sua energia elemental. Durante 3 turnos, o alvo recebe +15 de Ataque e +10% de Precisão. Se o alvo realizar um Crítico, recupera 2 de Energia.
+A151	Harmonia
+B151	Sinfonia de Combate
+C151	Ativa
+D151	10
+E151	Você sincroniza a energia de todos os aliados próximos. Durante 2 turnos, todos os aliados recebem +10 de Ataque, +10 de Maestria Elemental, +30 de Defesa e +15% de Desvio. Além disso, no momento em que a habilidade é ativada, cada aliado recupera 2 de Energia.
+A152	Harmonia
+B152	Harmonia Perfeita
+C152	Passiva
+D152	0
+E152	Sempre que você aplicar um efeito positivo em um aliado, ele recebe 1 Acúmulo de Harmonia. Ao alcançar 3 Acúmulos, o próximo ataque ou habilidade desse aliado recebe +25% de dano. Depois disso, os Acúmulos são consumidos.
+A153	Inexistência
+B153	Ruína
+C153	Ativa
+D153	5
+E153	Você aplica uma maldição sobre um inimigo, enfraquecendo sua proteção. Durante 3 turnos, o alvo recebe -20% de Defesa. Além disso, ao aplicar Ruína, o alvo sofre 2d6 de dano.
+A154	Inexistência
+B154	Exposição Elemental
+C154	Ativa
+D154	7
+E154	Você desestabiliza a energia elemental do inimigo. Durante 3 turnos, sempre que o alvo receber Dano Elemental, ele sofre adicionalmente +2d4 de Dano Elemental. Se uma Reação Elemental for ativada nele enquanto o efeito estiver ativo, o dano da reação recebe +25% de dano.
+A155	Inexistência
+B155	Corrupção Etérea
+C155	Ativa
+D155	8
+E155	Você deixa a energia elemental do alvo instável, permitindo que seus aliados explorem melhor suas fraquezas. Durante 3 turnos, todos os ataques e habilidades que atingirem o alvo calculam suas Reações Elementais como se o personagem tivesse +20 de Maestria Elemental. Esse bônus é utilizado apenas para calcular Reações Elementais contra o inimigo afetado. Cada personagem recebe esse bônus individualmente ao atacar o alvo.
+A156	Preservação
+B156	Barreira Protetora
+C156	Ativa
+D156	6
+E156	Você cria um escudo elemental em você ou em um aliado. O escudo absorve 3d8 + 20% da sua Vida Máxima. O escudo permanece por 3 turnos ou até ser destruído.
+A157	Preservação
+B157	Guarda Inabalável
+C157	Ativa
+D157	8
+E157	Você fortalece sua proteção durante 2 turnos e cria uma poderosa barreira ao seu redor. Enquanto o efeito estiver ativo, você recebe -25% de dano recebido, imunidade a empurrões e deslocamentos e um Escudo equivalente a 30% da sua Vida Máxima. O escudo permanece até ser destruído ou até o fim da habilidade.
+A158	Preservação
+B158	Linha de Frente
+C158	Passiva
+D158	0
+E158	Sempre que um inimigo atacar um aliado protegido por um dos seus Escudos, você pode utilizar sua Reação para escolher um dos efeitos. Interceptar: você se coloca no lugar do aliado e se torna o novo alvo do ataque. O ataque passa a ser resolvido contra você, utilizando normalmente sua Defesa, Escudo e reduções de dano. Contra-Ataque: após o inimigo atacar seu aliado, você realiza imediatamente um ataque contra esse inimigo. Limite: 1 vez por rodada.
+A159	Recordação
+B159	Manifestar Memosprite
+C159	Invocação
+D159	0
+E159	Você manifesta seu Memosprite no campo de batalha. O Memosprite pode ser invocado sempre que quiser, sem gastar Energia. Você pode possuir apenas 1 Memosprite ativo por vez e pode dispensá-lo quando quiser. Caso seja derrotado, pode ser invocado novamente em um turno futuro por 5 de Energia. O Memosprite permanece em campo até ser derrotado ou dispensado. O Memosprite ataca junto com você sempre que você realizar um ataque. O usuário realiza seu ataque primeiro e, logo depois, o Memosprite realiza seu ataque. Se o usuário acertar, o Memosprite acerta automaticamente sem realizar teste de Precisão. Se o usuário errar, o Memosprite ainda pode atacar, mas deverá realizar seu próprio teste de Precisão. O ataque do usuário e o ataque do Memosprite contam como ataques separados, possuindo seus próprios danos, Críticos e Reações Elementais. Caso o Memosprite utilize uma de suas próprias habilidades, ela é realizada depois da ação do usuário, salvo quando a habilidade disser o contrário.
+A160	Recordação
+B160	Eco do Passado
+C160	Ativa
+D160	7
+E160	Você desperta uma memória recente através do seu Memosprite. Escolha você ou um aliado. O Memosprite reproduz um fragmento da última ação ofensiva realizada pelo alvo. Ele executa um ataque baseado nessa lembrança, causando 3d8 + 50% da Maestria Elemental do usuário. O dano utiliza o elemento do personagem cuja memória foi copiada. Se esse ataque provocar uma Reação Elemental, ela recebe +25% de dano.

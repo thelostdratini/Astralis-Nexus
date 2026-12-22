@@ -1,0 +1,8 @@
+# dados pessoais e arquivos de teste
+Personagens/
+Excluidos/
+config.xml
+*.bak
+*.xlsx
+fotos/
+teste_ui.exe
