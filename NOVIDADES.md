@@ -2,6 +2,17 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 1.7
+
+- Visão e Idade trocaram de lugar na aba Personagem.
+- Desenhos próprios para Colar, Luvas, Relógio, Peitoral e Capa na aba Set, um visual para cada raridade (3, 4 e 5 estrelas).
+- Imagens dos artefatos bem maiores em janelas pequenas, ainda sem precisar rolar.
+- Fundo dos artefatos pela raridade: azul nas 3 estrelas, roxo nas 4 e dourado nas 5.
+- Opção para mudar as estrelas de todos os artefatos de uma vez, com Desfazer.
+- Cada Rank da arma tem a sua cor na aba Ficha: na letra e no fundo da imagem da arma.
+- Os dados rolam de 2 em 2, sem misturar categorias: acerto, crítico, dano e reação.
+- Menos travadas, principalmente na aba Combate.
+
 ## 1.6
 
 - O título do personagem aparece embaixo do nome, no topo da janela.

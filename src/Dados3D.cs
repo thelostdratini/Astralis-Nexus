@@ -32,6 +32,7 @@ public class Poliedro {
 public class Dado3D : Grid {
   public readonly int Lados; public readonly string Final; public readonly int FaceFinal; readonly Poliedro corpo; readonly List<GeometryModel3D> faces = new List<GeometryModel3D>();
   readonly AxisAngleRotation3D giroA = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 0), giroB = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0); readonly TranslateTransform voo = new TranslateTransform(); readonly ScaleTransform perto = new ScaleTransform(1, 1), sombraTam = new ScaleTransform(1, 1); readonly Ellipse sombra;
+  readonly Viewport3D visor;
   public readonly Transform3DGroup Giro = new Transform3DGroup();
   public double Altura { get { return -voo.Y; } } public double Angulo { get { return giroA.Angle; } }
 
@@ -42,7 +43,7 @@ public class Dado3D : Grid {
     // orientação final: a face sorteada de frente, com o número em pé e uma leve inclinação para mostrar o volume
     var r = corpo.Faces[FaceFinal]; var a = new Matrix3D(r.U.X, r.Cima.X, r.N.X, 0, r.U.Y, r.Cima.Y, r.N.Y, 0, r.U.Z, r.Cima.Z, r.N.Z, 0, 0, 0, 0, 1); bool muitas = corpo.Faces.Count >= 10;
     Giro.Children.Add(new MatrixTransform3D(a)); Giro.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), muitas ? 10 : 20))); Giro.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), muitas ? -8 : -17))); Giro.Children.Add(new RotateTransform3D(giroA)); Giro.Children.Add(new RotateTransform3D(giroB)); solido.Transform = Giro; g.Children.Add(solido);
-    var v = new Viewport3D { Width = 100, Height = 100, Margin = new Thickness(-13, -12, -13, -8), IsHitTestVisible = false, Camera = new PerspectiveCamera(new Point3D(0, 0, 4.4), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 34) }; v.Children.Add(new ModelVisual3D { Content = g });
+    var v = visor = new Viewport3D { Width = 100, Height = 100, Margin = new Thickness(-13, -12, -13, -8), IsHitTestVisible = false, Camera = new PerspectiveCamera(new Point3D(0, 0, 4.4), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0), 34) }; v.Children.Add(new ModelVisual3D { Content = g });
     v.RenderTransformOrigin = new Point(.5, .5); v.RenderTransform = new TransformGroup { Children = { perto, voo } };
     sombra = new Ellipse { Width = 62, Height = 15, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Fill = new RadialGradientBrush(Color.FromArgb(150, 20, 20, 35), Color.FromArgb(0, 20, 20, 35)), RenderTransformOrigin = new Point(.5, .5), RenderTransform = sombraTam }; Children.Add(sombra); Children.Add(v); Pintar(cor); }
 
@@ -55,7 +56,7 @@ public class Dado3D : Grid {
   public void Pintar(string cor, bool acender = false) { Aceso = acender; Cores = cor; var cs = cor.Split((char)124); var cam = cs.Length > 1 ? Camadas() : null; for (int i = 0; i < faces.Count; i++) { bool r = acender && i == FaceFinal; var ci = cam == null ? cs[0] : cs[cam[i] % cs.Length]; faces[i].Material = Material(corpo.Faces[i], Poliedro.Tipo(Lados) + ":" + i + (r ? "r" : ""), Rotulo(i), r ? (Elementar ? Clarear(ci) : "#F3D27A") : ci, Lados, r && !Elementar ? new SolidColorBrush(Color.FromRgb(45, 38, 60)) : Brushes.White); } }
   static readonly Dictionary<string, Material> tintas = new Dictionary<string, Material>();
   static Material Material(Poliedro.Face f, string id, string txt, string cor, int lados, Brush tinta) {
-    var chave = id + "|" + txt + "|" + cor + "|" + (lados > 8); Material m; if (tintas.TryGetValue(chave, out m)) return m; if (tintas.Count > 800) tintas.Clear();
+    var chave = id + "|" + txt + "|" + cor + "|" + (lados > 8); Material m; if (tintas.TryGetValue(chave, out m)) return m; if (tintas.Count > 400) tintas.Clear();
     const int T = 160; var c = (Color)ColorConverter.ConvertFromString(cor); var claro = Color.FromRgb((byte)(c.R + (255 - c.R) * .28), (byte)(c.G + (255 - c.G) * .28), (byte)(c.B + (255 - c.B) * .28)); var ouro = new SolidColorBrush(Color.FromRgb(236, 214, 160));
     var dv = new DrawingVisual(); using (var d = dv.RenderOpen()) {
       d.DrawRectangle(ouro, null, new Rect(0, 0, T, T)); var g = new StreamGeometry(); using (var x = g.Open()) { x.BeginFigure(P(f.Plano[0], T), true, true); x.PolyLineTo(f.Plano.Skip(1).Select(q => P(q, T)).ToList(), true, true); } d.DrawGeometry(new LinearGradientBrush(claro, c, 90), new Pen(id.EndsWith("r") && tinta == Brushes.White ? Brushes.White : (Brush)ouro, id.EndsWith("r") && tinta == Brushes.White ? 11 : 7) { LineJoin = PenLineJoin.Round }, g);
@@ -67,8 +68,8 @@ public class Dado3D : Grid {
 
   static DoubleAnimationUsingKeyFrames Quadros(int ms, int atraso, params object[] q) { var a = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(ms), FillBehavior = FillBehavior.HoldEnd }; double livre = ms - atraso; for (int i = 0; i < q.Length; i += 3) { var em = KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(atraso + livre * Convert.ToDouble(q[i]))); var e = (EasingMode?)q[i + 2]; a.KeyFrames.Add(e == null ? (DoubleKeyFrame)new LinearDoubleKeyFrame(Convert.ToDouble(q[i + 1]), em) : new EasingDoubleKeyFrame(Convert.ToDouble(q[i + 1]), em, new QuadraticEase { EasingMode = e.Value })); } return a; }
   // sobe, gira no ar, cai, quica duas vezes e para
-  public List<Batida> Lancar(int ms, Random r) {
-    object no = null, sai = EasingMode.EaseOut, cai = EasingMode.EaseIn; int at = r.Next(0, 110); double alto = 105 + r.Next(0, 35), lado = r.Next(-34, 35); double ga = (r.Next(2) == 0 ? 1 : -1) * (900 + r.Next(0, 360)), gb = (r.Next(2) == 0 ? 1 : -1) * (540 + r.Next(0, 360));
+  public List<Batida> Lancar(int ms, Random r, int at = 0) {
+    object no = null, sai = EasingMode.EaseOut, cai = EasingMode.EaseIn; visor.CacheMode = null; double f = Math.Max(.45, Math.Min(1, ms / 1000.0)), alto = (105 + r.Next(0, 35)) * Math.Max(.6, f), lado = r.Next(-34, 35); double ga = (r.Next(2) == 0 ? 1 : -1) * (900 + r.Next(0, 360)) * f, gb = (r.Next(2) == 0 ? 1 : -1) * (540 + r.Next(0, 360)) * f;
     giroA.Axis = new Vector3D(1, r.NextDouble() * .7 - .35, r.NextDouble() * .5 - .25); giroB.Axis = new Vector3D(r.NextDouble() * .5 - .25, 1, r.NextDouble() * .7 - .35);
     giroA.BeginAnimation(AxisAngleRotation3D.AngleProperty, Quadros(ms, at, 0, ga, no, .62, ga * .16, no, .92, 0, sai)); giroB.BeginAnimation(AxisAngleRotation3D.AngleProperty, Quadros(ms, at, 0, gb, no, .62, gb * .16, no, .92, 0, sai));
     voo.BeginAnimation(TranslateTransform.YProperty, Quadros(ms, at, 0, 0, no, .31, -alto, sai, .62, 0, cai, .72, -alto * .2, sai, .82, 0, cai, .87, -alto * .05, sai, .92, 0, cai)); voo.BeginAnimation(TranslateTransform.XProperty, Quadros(ms, at, 0, lado, no, .92, 0, sai));
@@ -76,6 +77,8 @@ public class Dado3D : Grid {
     sombra.BeginAnimation(OpacityProperty, Quadros(ms, at, 0, .8, no, .31, .3, sai, .62, 1, cai));
     // instantes em que toca a mesa, cada quique mais fraco
     double peso = .75 + r.NextDouble() * .3, tom = Lados <= 4 ? 1.18 : Lados <= 8 ? 1.05 : Lados <= 12 ? .95 : .86; return new[] { new[] { .62, 1 }, new[] { .82, .42 }, new[] { .92, .17 } }.Select(q => new Batida { Ms = at + (ms - at) * q[0], Forca = q[1] * peso, Tom = tom }).ToList(); }
+  // dado parado vira uma figura pronta: não é redesenhado em 3D enquanto os outros rolam
+  public void Congelar(double escala) { visor.CacheMode = new BitmapCache(Math.Max(1, escala) * 1.25); }
   public void Pousar() { giroA.BeginAnimation(AxisAngleRotation3D.AngleProperty, null); giroB.BeginAnimation(AxisAngleRotation3D.AngleProperty, null); voo.BeginAnimation(TranslateTransform.XProperty, null); voo.BeginAnimation(TranslateTransform.YProperty, null); foreach (var p in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) { perto.BeginAnimation(p, null); sombraTam.BeginAnimation(p, null); } sombra.BeginAnimation(OpacityProperty, null); }
   // número da face mais voltada para quem olha (usado nos testes)
   public string NumeroDeFrente() { int i = Enumerable.Range(0, corpo.Faces.Count).OrderByDescending(k => { var n = Giro.Value.Transform(corpo.Faces[k].N); return n.Z; }).First(); return Rotulo(i); }
