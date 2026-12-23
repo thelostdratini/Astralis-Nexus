@@ -24,6 +24,10 @@ pub struct Golpe {
     pub dano: Rolagem, pub fixo: i32, pub total: i32, pub reacao: Option<Reacao>, pub dano_reacao: Rolagem,
     /// Estilhaçar: o que quebrou, os dados e o atributo da arma
     pub quebras: Vec<(String, Rolagem, i32)>,
+    /// elemento dos dados do ataque (Catalizador, e o Memosprite com Cryo ou Geo); vazio é dano comum
+    pub elemento: String,
+    /// quem quebrou usa Catalizador: o Estilhaçar causa dano do elemento em vez de Físico
+    pub quebra_elemental: bool,
     /// Aceleração: % a mais no dano final deste ataque
     pub aumento: i32,
     /// efeito da Visão: nome, dados e valor fixo, somados ao ataque

@@ -160,6 +160,9 @@ impl Mesa {
         let mut g = self.dado.atacar(&s, &calc::dados_arma(&p), fixo, if reage { 0.0 } else { p.alvo_desvio }, p.bonus_dano, re.as_ref().map(|x| (x, self.s.maestria)), reage, reage);
         if let (Some(e), Some((a, b))) = (&especial, partes) { g.especial = format!("{}: {}{b} de Maestria, sem o Rank", e.nome, if a > 0 { format!("{a} de Ataque + ") } else { String::new() }); if tipo == "arco" && g.acertou { g.especial_elemental = arred(b as f64 * if g.critico { g.mult_critico } else { 1.0 } * g.mult_bonus); } }
         let mut h = (!reage && self.tem_memo() && p.memo_ataca && self.vida_memo() > 0).then(|| self.dado.atacar(&self.sm, &calc::dados_memo(&p), arred(self.sm.base() * esc), p.alvo_desvio, 0.0, re.as_ref().map(|x| (x, self.s.maestria)), g.acertou, false));
+        // todos os Catalizadores batem com o elemento da Visão; o Memosprite, só com Cryo e Geo
+        let arma = visoes::arma_elemental(&p.arma); if arma && !visao.is_empty() { g.elemento = visao.clone(); g.quebra_elemental = true; }
+        if let Some(h) = h.as_mut().filter(|_| visao == "Cryo" || visao == "Geo") { h.elemento = visao.clone(); }
         if tipo == "espadao" && !g.acertou { self.errou = Some(h.as_ref().is_some_and(|h| h.acertou)); }
         // Sequência Implacável: conta os acertos seguidos no mesmo alvo
         if tipo == "lanca" { let p = self.pm(); p.arma_seguidos = if g.acertou { (p.arma_seguidos + 1).min(armas::SEQUENCIA_MAX) } else { 0 }; }
@@ -169,8 +172,10 @@ impl Mesa {
         if let Some(n) = re.as_ref().map(turnos::aumento).filter(|_| !ja_entrou) { if g.acertou { g.aumento = n; } else if let Some(h) = h.as_mut().filter(|h| h.acertou) { h.aumento = n; } }
         // Cryo e Geo: o Memosprite tem o mesmo elemento, então os dados dele são desse elemento e a passiva ativa vale para ele
         if (visao == "Cryo" || visao == "Geo") && p.passiva > 0 { if let Some(h) = h.as_mut().filter(|h| h.acertou) { if let Some(r) = visoes::fisico(h, &visao, true, &mut self.dado) { h.extras.push(("Dano Físico".into(), r, 0)); } } }
+        // Sobrecarga: gasta as marcas do alvo e soma 1d6 por marca, uma vez, no ataque do usuário ou no do Memosprite se só ele acertou
+        if let Some(d) = re.as_ref().and_then(visoes::por_marca) { let n = self.marcas_alvo(); if n > 0 { if let Some(x) = if g.acertou { Some(&mut g) } else { h.as_mut().filter(|h| h.acertou) } { let r = self.dado.avaliar(&d.repete(n), 0.0); x.extras.push(("Marcas Carregadas".into(), r, 0)); self.pm().alvo_efeitos.retain(|c| !c.e("marcas")); } } }
         // os outros efeitos da Visão no dano são só do usuário
-        let arma = visoes::arma_elemental(&p.arma); let mut ganha = match re.as_ref() { Some(x) => visoes::marcas(x), None if visao == "Electro" => 1, None => 0 };
+        let mut ganha = match re.as_ref() { Some(x) => visoes::marcas(x), None if visao == "Electro" => 1, None => 0 };
         if g.acertou { match visao.as_str() {
             "Cryo" | "Geo" if p.passiva > 0 => if let Some(r) = visoes::fisico(&g, &visao, arma, &mut self.dado) { g.extras.push(("Dano Físico".into(), r, 0)); },
             "Dendro" => { let n = visoes::metade_maestria(self.s.maestria); if n > 0 && (arma || g.especial_elemental > 0 || re.as_ref().is_some_and(|x| x.dano != "-")) { g.extras.push(("Afinidade Elemental".into(), Rolagem::default(), n)); } }
@@ -214,6 +219,7 @@ impl Mesa {
     pub fn pode_reagir(&self) -> bool { self.errou.is_some() && armas::tipo(&self.p().arma) == "espadao" }
     /// +2% de Acerto por marca separada para o próximo ataque
     pub fn acerto_marcas(&self) -> f64 { self.p().alvo_efeitos.iter().filter(|c| c.e("marcas")).map(|c| c.fixo as f64 * visoes::ACERTO_MARCA).sum() }
+    pub fn marcas_alvo(&self) -> i32 { self.p().alvo_efeitos.iter().filter(|c| c.e("marcas")).map(|c| c.guardado).sum() }
     /// Queimado e Carregado: soma até o limite de 6
     fn acumular(&mut self, nome: &str, tipo: &str, elemento: &str, n: i32) {
         let l = &mut self.pm().alvo_efeitos; let i = l.iter().position(|c| c.e(tipo)).unwrap_or_else(|| { l.push(turnos::Continuo { nome: nome.into(), elemento: elemento.into(), tipo: tipo.into(), turnos: 1, ..Default::default() }); l.len() - 1 });
@@ -285,13 +291,13 @@ impl Mesa {
         if !g.automatico { r.push(cem("Acerto", 0, inteiros(g.dado_acerto, g.chance, g.acertou).0, Some(if g.acertou { "#4E8A3E" } else { "#8C8780" }))); }
         if !g.acertou { return r; }
         if !g.metade { r.push(cem("Crítico", 1, inteiros(g.dado_critico, g.chance_critico, g.critico).0, if g.critico { Some("#C2622D") } else { None })); }
-        if !g.dano.dados.is_empty() { r.push(json!({"nome": "Dano", "fase": 2, "total": g.dano.dados.len(), "pecas": comuns(&g.dano)})); }
+        if !g.dano.dados.is_empty() { r.push(if g.elemento.is_empty() { json!({"nome": "Dano", "fase": 2, "total": g.dano.dados.len(), "pecas": comuns(&g.dano)}) } else { let mut x = self.grupo_de(&format!("Dano {}", g.elemento), &g.dano, &g.elemento); x["fase"] = json!(2); x }); }
         if let Some(x) = &g.reacao { if !g.dano_reacao.dados.is_empty() {
             let pc: Vec<Value> = g.dano_reacao.dados.iter().take(12).map(|(f, v, t)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": calc::cor_reacao(t, x, &self.r.elementos), "elementar": true})).collect();
             r.push(json!({"nome": x.nome, "fase": 2, "total": g.dano_reacao.dados.len(), "pecas": pc}));
         } }
         for (nome, q, _) in g.extras.iter().filter(|x| !x.1.dados.is_empty()) { r.push(json!({"nome": nome, "fase": 2, "total": q.dados.len(), "pecas": q.dados.iter().take(12).map(|(f, v, _)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": "#5F6B7A", "elementar": true})).collect::<Vec<_>>()})); }
-        for (_, q, _) in &g.quebras { r.push(json!({"nome": "Estilhaçar", "fase": 2, "total": q.dados.len(), "pecas": q.dados.iter().take(12).map(|(f, v, _)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": "#5F6B7A", "elementar": true})).collect::<Vec<_>>()})); }
+        for (_, q, _) in &g.quebras { r.push(json!({"nome": "Estilhaçar", "fase": 2, "total": q.dados.len(), "pecas": q.dados.iter().take(12).map(|(f, v, _)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": if g.quebra_elemental { calc::cor_elemento(&g.elemento) } else { "#5F6B7A" }, "elementar": true})).collect::<Vec<_>>()})); }
         r
     }
     /// monta o quadro do resultado e anota no Registro
@@ -303,10 +309,10 @@ impl Mesa {
         if !g.acertou { let t = format!("{quem} errou"); self.anotar(t.clone(), no_log(&d)); return json!({"titulo": t, "dano": "", "cor": "#8C8780", "texto": d, "margem": mg, "acertou": false}); }
         d += &if g.metade { "\nReação do Espadão: o erro virou acerto, sem crítico".to_string() } else { format!("\n2ª rolagem (crítico): tirou {}, precisava de {} ou menos. {}", ic.0, ic.1, if g.critico { "Crítico!" } else { "Não foi crítico." }) };
         if !g.especial.is_empty() { d += &format!("\n{}", g.especial); }
-        d += &format!("\nDano: {} + {} = {}", g.dano.texto, g.fixo, g.dano.total + g.fixo);
+        d += &format!("\nDano{}: {} + {} = {}", if g.elemento.is_empty() { String::new() } else { format!(" {}", g.elemento) }, g.dano.texto, g.fixo, g.dano.total + g.fixo);
         let ficha = self.p().alvo_defesa; if g.critico { d += &format!(" × {} do crítico", nm(g.mult_critico)); } if g.mult_bonus != 1.0 { d += &format!(" × {} do bônus", nm(g.mult_bonus)); } if g.critico || g.mult_bonus != 1.0 { d += &format!(" = {}", g.total); }
         if let Some(x) = &g.reacao { d += &if x.dano == "-" { format!("\n{}: sem dano, só o efeito", x.nome) } else { format!("\n{}: {} = {}", x.nome, g.dano_reacao.texto, g.dano_reacao.total) }; }
-        for (nome, q, fixo) in &g.quebras { d += &format!("\nEstilhaçar: {} + {} = {}. {nome} quebrou.", q.texto, self.fisico().1, q.total + fixo); }
+        for (nome, q, fixo) in &g.quebras { d += &format!("\nEstilhaçar{}: {} + {} = {}. {nome} quebrou.", if g.quebra_elemental { format!(" ({})", g.elemento) } else { String::new() }, q.texto, self.fisico().1, q.total + fixo); }
         for (nome, q, n) in &g.extras { d += &if q.dados.is_empty() { format!("\n{nome}: +{n}") } else { format!("\n{nome}: {} = {}", q.texto, q.total) }; }
         let t = format!("{quem}{}", if g.critico { ": crítico" } else { " acertou" }); self.anotar(format!("{t}, {} de dano", g.soma()), no_log(&d));
         let da_reacao = g.reacao.as_ref().is_some_and(|x| x.dano != "-"); if da_reacao || !g.quebras.is_empty() || !g.extras.is_empty() { d += &format!("\nTotal: {} do ataque", g.total); if da_reacao && g.adiada { d += &format!(", e {} da reação ficam guardados", if g.metade { arred(g.dano_reacao.total as f64 / 2.0) } else { g.dano_reacao.total }); } else if da_reacao { d += &format!(" + {} da reação", g.dano_reacao.total); } if !g.quebras.is_empty() { d += &format!(" + {} do Estilhaçar", g.dano_quebra()); } for (nome, q, n) in &g.extras { d += &format!(" + {} de {nome}", q.total + n); } }
@@ -355,6 +361,8 @@ impl Mesa {
             } "passarTurno" => extra = self.passar_turno()?, "acertoInimigo" => extra = self.acerto_inimigo()?,
             "ativarVisao" => extra = self.ativar_visao()?, "tirarVisao" => { self.pm().passiva = 0; self.mudou(); } "tirarElemento" => { self.pm().elemento_proprio.clear(); self.mudou(); }
             // separa marcas para o acerto do próximo ataque, ou devolve
+            // marcas que outro jogador deixou no alvo: a ficha de quem usa a Sobrecarga não sabe delas sozinha
+            "marcasAlvo" => { let d = num(a, "d")?.signum() as i32; if d > 0 { self.acumular("Carregado", "marcas", "Electro", 1); } else if d < 0 { let l = &mut self.pm().alvo_efeitos; if let Some(c) = l.iter_mut().find(|c| c.e("marcas")) { c.guardado = (c.guardado - 1).max(0); } l.retain(|c| !c.e("marcas") || c.guardado > 0 || c.fixo > 0); } self.mudou(); }
             "marca" => { let d = num(a, "d")?.signum() as i32; if let Some(c) = self.pm().alvo_efeitos.iter_mut().find(|c| c.e("marcas")) { if (d > 0 && c.guardado > 0) || (d < 0 && c.fixo > 0) { c.guardado -= d; c.fixo += d; } } self.mudou(); }
             "fimCombate" => { let p = self.pm(); p.alvo_efeitos.clear(); p.arma_seguidos = 0; p.passiva = 0; p.visao_carga = 0; p.elemento_proprio.clear(); self.anotar("Fim do combate".into(), "Os efeitos acabaram.".into()); self.mudou(); }
             "tirarEfeito" => { let n = txt(a, "nome")?.to_string(); self.pm().alvo_efeitos.retain(|c| c.nome != n); self.mudou(); }

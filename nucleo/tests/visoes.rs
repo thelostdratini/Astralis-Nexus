@@ -82,3 +82,32 @@ fn memosprite_com_cryo_e_geo() {
     }
     esc(&mut m, "visao", "Pyro"); assert!(!placa(&golpe(&mut m).2)["texto"].as_str().unwrap().contains("Dano Físico")); drop(m); let _ = std::fs::remove_dir_all(d);
 }
+/// Sobrecarga: gasta as marcas e soma 1d6 por marca, uma vez por ataque
+#[test]
+fn sobrecarga_gasta_as_marcas() {
+    let (mut m, d) = mesa("sobre"); esc(&mut m, "visao", "Pyro"); esc(&mut m, "alvoElemento", "Electro"); let poe = |m: &mut Mesa, n: i32| for _ in 0..n { faz(m, "marcasAlvo", json!({"d": 1})); };
+    let (base, t, _) = golpe(&mut m); assert!(!t.contains("Marcas"));
+    for n in 1..=6 { poe(&mut m, n); let (x, t, v) = golpe(&mut m); assert_eq!(x, base + 6 * n); assert!(t.contains(&format!("Marcas Carregadas: {n}d6 (")) && t.contains(&format!("+ {} de Marcas Carregadas", 6 * n)), "{t}"); assert!(v["linhas"][0]["grupos"].to_string().contains("Marcas Carregadas")); assert!(tipo(&m, "marcas").is_none()); }
+    poe(&mut m, 9); assert_eq!(m.marcas_alvo(), 6); for _ in 0..4 { faz(&mut m, "marcasAlvo", json!({"d": -1})); } assert_eq!(m.marcas_alvo(), 2);
+    // errar não gasta; outra reação também não
+    erra(&mut m); assert_eq!(m.marcas_alvo(), 2); esc(&mut m, "alvoElemento", "Hydro"); assert!(!golpe(&mut m).1.contains("Marcas")); assert_eq!(m.marcas_alvo(), 2); let v = faz(&mut m, "estado", json!({})); assert!(v["v"]["combate"]["marcasAlvo"].is_null());
+    // com o Memosprite entra uma vez só: no ataque do usuário, ou no dele quando o usuário erra
+    esc(&mut m, "alvoElemento", "Electro"); esc(&mut m, "classe", "Recordação"); let x = golpe(&mut m).2; let tem = |x: &Value, i: usize| x["placas"][i]["texto"].as_str().unwrap().contains("Marcas Carregadas: 2d6"); assert!(tem(&x, 0) && !tem(&x, 1));
+    poe(&mut m, 2); let mut k = 0; m.dado = Dado { rolar: Box::new(move |f| if f == 1000 { k += 1; if k == 4 { 1 } else { 1000 } } else { f }) }; campo(&mut m, "bonusPrecisao", "-100"); let x = faz(&mut m, "atacar", json!({}))["x"].clone(); campo(&mut m, "bonusPrecisao", "200"); assert_eq!(x["placas"][0]["acertou"], false); assert!(tem(&x, 1)); assert_eq!(m.marcas_alvo(), 0);
+    // Visão Electro num alvo com Pyro é a mesma reação
+    let c = m.r.classes.iter().find(|c| *c != "Recordação").unwrap().clone(); esc(&mut m, "classe", &c); esc(&mut m, "visao", "Electro"); esc(&mut m, "alvoElemento", "Pyro"); poe(&mut m, 3); assert!(golpe(&mut m).1.contains("Marcas Carregadas: 3d6")); assert_eq!(m.marcas_alvo(), 0); drop(m); let _ = std::fs::remove_dir_all(d);
+}
+/// todos os Catalizadores batem com o elemento da Visão, inclusive no Estilhaçar; as outras armas, não
+#[test]
+fn catalizador_so_causa_dano_elemental() {
+    let (mut m, d) = mesa("catal"); let cats: Vec<String> = m.r.armas.iter().filter(|a| a.contains("Cataliz")).cloned().collect(); assert_eq!(cats.len(), 3);
+    let grupos = |x: &Value| x["linhas"][0]["grupos"].as_array().unwrap().iter().map(|g| (g["nome"].as_str().unwrap().to_string(), g["pecas"][0]["base"].as_str().unwrap().to_string())).collect::<Vec<_>>();
+    // congela com Cryo num alvo com Hydro e, no turno seguinte, quebra com a Visão e a arma escolhidas
+    let quebra = |m: &mut Mesa, arma: &str, v: &str, alvo: &str| { faz(m, "fimCombate", json!({})); esc(m, "arma", "Espadão"); esc(m, "visao", "Cryo"); esc(m, "alvoElemento", "Hydro"); golpe(m); m.dado = Dado { rolar: Box::new(|f| f) }; faz(m, "passarTurno", json!({})); esc(m, "arma", arma); esc(m, "visao", v); esc(m, "alvoElemento", alvo); golpe(m) };
+    for c in &cats { for v in ["Pyro", "Cryo", "Geo", "Electro", "Hydro", "Anemo", "Dendro", "Quantum", "Imaginário"] {
+        let (_, t, x) = quebra(&mut m, c, v, "Nenhum"); assert!(t.contains(&format!("\nDano {v}: ")) && t.contains(&format!("\nEstilhaçar ({v}): 2d6 (6, 6) + ")), "{c} {v}: {t}"); let cor = nucleo::calc::cor_elemento(v).to_string(); let g = grupos(&x); for n in [format!("Dano {v}"), "Estilhaçar".into()] { assert!(g.contains(&(n.clone(), cor.clone())), "{n}: {g:?}"); } } }
+    let (_, t, _) = quebra(&mut m, "Espadão", "Pyro", "Nenhum"); assert!(t.contains("\nDano: ") && t.contains("\nEstilhaçar: 2d6"), "{t}");
+    // Electro com 6 marcas: o Estilhaçar do Catalizador também é Dano Elétrico, então entra no dobro
+    faz(&mut m, "fimCombate", json!({})); esc(&mut m, "arma", "Espadão"); esc(&mut m, "visao", "Cryo"); esc(&mut m, "alvoElemento", "Hydro"); golpe(&mut m); m.dado = Dado { rolar: Box::new(|f| f) }; faz(&mut m, "passarTurno", json!({})); for _ in 0..6 { faz(&mut m, "marcasAlvo", json!({"d": 1})); } esc(&mut m, "arma", &cats[0]); esc(&mut m, "visao", "Electro"); esc(&mut m, "alvoElemento", "Nenhum");
+    let (x, t, _) = golpe(&mut m); let dobro: i32 = t.lines().find(|l| l.starts_with("Dano Elétrico em dobro: +")).unwrap().rsplit('+').next().unwrap().parse().unwrap(); assert_eq!(x, dobro * 2, "{t}"); drop(m); let _ = std::fs::remove_dir_all(d);
+}

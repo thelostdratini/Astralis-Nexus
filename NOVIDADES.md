@@ -2,6 +2,14 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.7
+
+- Para Windows e Android. O celular recebe de uma vez as novidades da 2.5, da 2.6 e da 2.7.
+- Todo Catalizador causa dano do elemento da Visão, também no Estilhaçar, e os dados aparecem na cor do elemento.
+- Sobrecarga gasta as Marcas Carregadas do alvo e causa 1d6 a mais por marca. Você também pode pôr as marcas que outro jogador deixou.
+- Novo no celular: armas com passivas e ataques especiais, efeitos das nove Visões, Defesa do alvo e Divergência, e EXP de habilidades.
+- No Android, as próximas atualizações são feitas dentro do app. Para chegar à 2.7, baixe o app novo uma vez e instale por cima, sem desinstalar.
+
 ## 2.6
 
 - Esta versão é só para Windows. No celular, continue na 2.4 por enquanto.
