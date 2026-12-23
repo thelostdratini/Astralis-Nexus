@@ -2,6 +2,13 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.6
+
+- Esta versão é só para Windows. No celular, continue na 2.4 por enquanto.
+- EXP de habilidades, separado do XP do personagem: cada habilidade tem sua barra e sobe 1 nível a cada 500 de EXP.
+- A Agilidade agora gasta o EXP de habilidades, e não mais o XP do personagem. Os ranks já comprados continuam.
+- Com Visão Cryo ou Geo, o Memosprite tem o mesmo elemento e a passiva ativa vale para o ataque dele.
+
 ## 2.5
 
 - Esta versão é só para Windows. No celular, continue na 2.4 por enquanto.

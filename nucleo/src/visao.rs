@@ -70,8 +70,8 @@ pub fn montar(m: &Mesa) -> Value {
         "combate": {"defesa": defesa(m), "efeitos": p.alvo_efeitos.iter().map(|c| json!({"nome": c.nome, "texto": c.descricao(&m.fisico().1), "turnos": c.turnos, "falta": c.falta(), "terreno": c.terreno, "marcas": if c.e("marcas") { json!([c.guardado, c.fixo]) } else { Value::Null }, "cor": calc::cor_elemento(if c.elemento.is_empty() { "Quantum" } else { &c.elemento })})).collect::<Vec<_>>(), "arma": format!("{} (Rank {}):  {rolagem_arma}", p.arma, p.rank),
             "chance": format!("Acerto {}{}\nCrítico {}   •   Dano Crítico +{}", pci(calc::chance_acerto(s.precisao + m.acerto_marcas(), 0.0)), if p.alvo_desvio > 0.0 { format!(", ou {} se o alvo desviar", pci(com)) } else { String::new() }, pci(s.critico.clamp(0.0, 1.0)), pc(s.dano_critico)),
             "reacao": m.reacao().map(|x| json!({"nome": x.nome, "dano": if x.dano == "-" { String::new() } else { calc::com_maestria(&x.dano, s) }, "efeito": calc::com_maestria(&x.efeito, s), "e1": x.e1, "e2": x.e2, "c1": calc::cor_elemento(&x.e1), "c2": calc::cor_elemento(&x.e2)}))},
-        "personalizadas": p.personalizadas.iter().map(|x| x.num).collect::<Vec<_>>(), "itens": p.itens.iter().map(|x| x.num).collect::<Vec<_>>(),
-        "habilidades": r.habilidades.iter().enumerate().filter(|(_, h)| h.classe == p.classe).map(|(i, h)| json!({"i": i, "nome": h.nome, "tipo": h.tipo, "custo": h.custo, "efeito": calc::efeito(&h.efeito, s), "pode": m.energia() >= h.custo})).collect::<Vec<_>>(),
+        "expHab": p.exp_hab, "personalizadasExp": p.personalizadas.iter().map(|x| exp_hab(x.exp)).collect::<Vec<_>>(), "personalizadas": p.personalizadas.iter().map(|x| x.num).collect::<Vec<_>>(), "itens": p.itens.iter().map(|x| x.num).collect::<Vec<_>>(),
+        "habilidades": r.habilidades.iter().enumerate().filter(|(_, h)| h.classe == p.classe).map(|(i, h)| json!({"i": i, "nome": h.nome, "tipo": h.tipo, "custo": h.custo, "efeito": calc::efeito(&h.efeito, s), "exp": exp_hab(m.exp_da_classe(h)), "pode": m.energia() >= h.custo})).collect::<Vec<_>>(),
         "set": set(m), "nivel": nivel(m),
         "regras": format!("{} armas, {} classes, {} habilidades e {} reações ({}).", r.armas.len(), r.classes.len(), r.habilidades.len(), r.reacoes.len(), if m.cfg.regras.is_none() { "originais" } else { "importadas da planilha" }),
         "log": m.log.iter().take(25).map(|l| json!([l.n, l.hora, l.titulo, l.det])).collect::<Vec<_>>(),
@@ -84,10 +84,13 @@ fn efeito_visao(m: &Mesa) -> Value {
     let p = m.p(); let e = regras::elem(&p.visao); let Some((nome, texto)) = crate::visoes::efeito(&e) else { return Value::Null }; let ativa = e == "Cryo" || e == "Geo";
     json!({"elemento": e, "nome": nome, "texto": texto, "estado": m.estado_visao(), "ativa": ativa, "ligada": ativa && p.passiva > 0, "cor": calc::cor_elemento(&e)})
 }
+/// a barra de EXP de uma habilidade: nível, quanto já tem no nível, quanto precisa e o total gasto
+fn exp_hab(x: i32) -> Value { use crate::loja::EXP_HAB as N; json!({"nivel": x / N, "tem": x % N, "de": N, "total": x}) }
+
 /// o quadro da arma: passivas, condição, Agilidade, sequência da Lança, ataque especial e a reação do Espadão
 fn efeito_arma(m: &Mesa) -> Value {
-    use crate::armas as a; let p = m.p(); let t = a::tipo(&p.arma); if t.is_empty() { return Value::Null; } let livre = m.exp_livre();
+    use crate::armas as a; let p = m.p(); let t = a::tipo(&p.arma); if t.is_empty() { return Value::Null; } let livre = p.exp_hab;
     json!({"arma": p.arma, "passivas": a::passivas(t), "condicao": a::condicao(t), "ligada": !p.arma_fora, "especial": a::especial(t).map(|e| json!([e.nome, e.texto])), "reage": m.pode_reagir(),
         "sequencia": if t == "lanca" { json!(format!("Acertos seguidos: {} (+{}% de Acerto)", p.arma_seguidos, p.arma_seguidos * 5)) } else { Value::Null },
-        "agilidade": if a::agil(t) { json!({"texto": m.agilidade_texto(), "ataques": a::ataques(p), "pode": p.agilidade < a::AGILIDADE_MAX && livre >= a::EXP_RANK, "tem": p.agilidade > 0, "exp": if p.agilidade >= a::AGILIDADE_MAX { String::new() } else if livre >= a::EXP_RANK { format!("{livre} de EXP para gastar no nível atual") } else { format!("Faltam {} de EXP no nível atual", a::EXP_RANK - livre) }}) } else { Value::Null }})
+        "agilidade": if a::agil(t) { json!({"texto": m.agilidade_texto(), "ataques": a::ataques(p), "pode": p.agilidade < a::AGILIDADE_MAX && livre >= a::EXP_RANK, "tem": p.agilidade > 0, "exp": if p.agilidade >= a::AGILIDADE_MAX { String::new() } else if livre >= a::EXP_RANK { format!("Você tem {livre} de EXP de habilidades.") } else { format!("Faltam {} de EXP de habilidades.", a::EXP_RANK - livre) }, "parte": if p.agilidade >= a::AGILIDADE_MAX { json!([a::RANKS, a::RANKS]) } else { json!([p.agilidade % a::RANKS, a::RANKS]) }}) } else { Value::Null }})
 }

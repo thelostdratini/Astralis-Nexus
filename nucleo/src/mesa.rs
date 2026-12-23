@@ -1,4 +1,5 @@
 //! O estado do programa aberto e tudo o que dá para fazer com ele.
+use crate::loja::{EXP_HAB, EXP_MAX};
 use crate::calc::{self, arred, lim, Status};
 use crate::dado::{self, Dado, Golpe, Rolagem};
 use crate::loja::{Anotado, Artefato, Config, Loja, NivelXp, Personagem};
@@ -166,7 +167,9 @@ impl Mesa {
         if let Some(x) = if g.acertou { Some(&mut g) } else { h.as_mut().filter(|h| h.acertou) } { for c in p.alvo_efeitos.iter().filter(|c| !c.quebra.is_empty()) { let r = self.dado.avaliar(&c.quebra, 0.0); x.quebras.push((c.nome.clone(), r, self.fisico().0)); } self.pm().alvo_efeitos.retain(|c| c.quebra.is_empty()); }
         // Aceleração: aumenta só o ataque de quem aplicou. É o usuário; o Memosprite, apenas quando o usuário errou
         if let Some(n) = re.as_ref().map(turnos::aumento).filter(|_| !ja_entrou) { if g.acertou { g.aumento = n; } else if let Some(h) = h.as_mut().filter(|h| h.acertou) { h.aumento = n; } }
-        // efeito da Visão no dano: é de quem tem a Visão, então não vale para o Memosprite
+        // Cryo e Geo: o Memosprite tem o mesmo elemento, então os dados dele são desse elemento e a passiva ativa vale para ele
+        if (visao == "Cryo" || visao == "Geo") && p.passiva > 0 { if let Some(h) = h.as_mut().filter(|h| h.acertou) { if let Some(r) = visoes::fisico(h, &visao, true, &mut self.dado) { h.extras.push(("Dano Físico".into(), r, 0)); } } }
+        // os outros efeitos da Visão no dano são só do usuário
         let arma = visoes::arma_elemental(&p.arma); let mut ganha = match re.as_ref() { Some(x) => visoes::marcas(x), None if visao == "Electro" => 1, None => 0 };
         if g.acertou { match visao.as_str() {
             "Cryo" | "Geo" if p.passiva > 0 => if let Some(r) = visoes::fisico(&g, &visao, arma, &mut self.dado) { g.extras.push(("Dano Físico".into(), r, 0)); },
@@ -205,8 +208,8 @@ impl Mesa {
         if !soltos.is_empty() { linhas.push(json!({"nome": if h.is_some() { "Efeitos" } else { "" }, "grupos": soltos})); } for n in &notas { let (t, d) = n.split_once(": ").unwrap_or((n, "")); self.anotar(t.into(), d.into()); }
         self.mudou(); Ok(json!({"linhas": linhas, "placas": placas, "alvo": alvo, "notas": notas}))
     }
-    /// o EXP que dá para gastar sem voltar de nível
-    pub fn exp_livre(&self) -> i32 { let piso = self.cfg.niveis.iter().filter(|x| x.nivel == self.s.nivel).map(|x| x.xp).max().unwrap_or(0).max(0); (self.p().xp - piso).max(0) }
+    /// EXP já gasto numa habilidade de classe
+    pub fn exp_da_classe(&self, h: &regras::Habilidade) -> i32 { self.p().exp_classe.iter().find(|x| x.0 == h.classe && x.1 == h.nome).map_or(0, |x| x.2) }
     pub fn agilidade_texto(&self) -> String { let a = self.p().agilidade; let n = a / armas::RANKS; if a >= armas::AGILIDADE_MAX { format!("Nível {n}, o máximo") } else { format!("Nível {n}, rank {} de {}", a % armas::RANKS, armas::RANKS) } }
     pub fn pode_reagir(&self) -> bool { self.errou.is_some() && armas::tipo(&self.p().arma) == "espadao" }
     /// +2% de Acerto por marca separada para o próximo ataque
@@ -228,8 +231,8 @@ impl Mesa {
     fn aplicar_em_si(&mut self) { let e = regras::elem(&self.p().visao); if e == "Cryo" || e == "Geo" { self.pm().elemento_proprio = e; } }
     /// o que a Visão está fazendo agora
     pub fn estado_visao(&self) -> String {
-        let p = self.p(); match regras::elem(&p.visao).as_str() {
-            "Cryo" if p.passiva > 0 => format!("Ativo: +{} de Defesa", p.passiva), "Geo" if p.passiva > 0 => format!("Ativo: {} de {} de HP temporário", p.passiva, p.passiva_total),
+        let p = self.p(); let memo = if self.tem_memo() { ". O Dano Físico extra vale também para o Memosprite" } else { "" }; match regras::elem(&p.visao).as_str() {
+            "Cryo" if p.passiva > 0 => format!("Ativo: +{} de Defesa{memo}", p.passiva), "Geo" if p.passiva > 0 => format!("Ativo: {} de {} de HP temporário{memo}", p.passiva, p.passiva_total),
             "Imaginário" => if p.visao_carga >= visoes::ENERGIA_IMPEDIMENTO { "Energia cheia: o próximo ataque que acertar aplica Impedimento".into() } else { format!("Energia: {} de {}", p.visao_carga, visoes::ENERGIA_IMPEDIMENTO) },
             "Hydro" => format!("Habilidades usadas: {} de {}", p.visao_carga, visoes::HABILIDADES_INUNDAR), "Dendro" => format!("+{} no dano elemental", visoes::metade_maestria(self.s.maestria)), "Quantum" => format!("−{} de Defesa", 25 * self.s.nivel), _ => String::new() }
     }
@@ -334,10 +337,21 @@ impl Mesa {
             "atacar" => extra = self.atacar(match a["modo"].as_str().unwrap_or("") { m @ ("" | "especial" | "reacao") => m, _ => return Err("Ataque desconhecido.".into()) })?,
             "armaCondicao" => { self.pm().arma_fora = !a["v"].as_bool().unwrap_or(true); self.mudou(); }
             "trocarAlvo" => { self.pm().arma_seguidos = 0; self.errou = None; self.mudou(); }
-            // Agilidade: gasta só o EXP do nível atual, então nunca faz voltar de nível
+            // EXP de habilidades: separado do EXP do nível, então gastar nunca mexe no nível do personagem
+            "expHab" => { let n = num(a, "n")?; if n == 0 || n.abs() > 10_000_000 { return Err("Quantidade de EXP inválida.".into()); } let p = self.pm(); p.exp_hab = lim(p.exp_hab + n as i32, 0, EXP_MAX); self.mudou(); }
+            // n positivo gasta na habilidade, negativo devolve; cada 500 é um nível, sem limite e sem mudar os números dela
+            "investir" => {
+                let n = num(a, "n")?; if n == 0 || n.abs() > EXP_MAX as i64 { return Err("Quantidade de EXP inválida.".into()); } let n = n as i32; let k = num(a, "k")?; let classe = match txt(a, "lista")? { "classe" => true, "hab" => false, _ => return Err("Lista desconhecida.".into()) };
+                let livre = self.p().exp_hab; if n > livre { return Err(format!("Faltam {} de EXP de habilidades.", n - livre)); }
+                let (titulo, antes) = if classe { let h = self.r.habilidades.get(k as usize).filter(|h| h.classe == self.p().classe).ok_or("Habilidade desconhecida.")?; (h.nome.clone(), self.exp_da_classe(h)) } else { let h = self.p().personalizadas.iter().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?; (h.nome.clone(), h.exp) };
+                if antes + n < 0 { return Err(format!("Só há {antes} de EXP para devolver.")); } let novo = antes + n; if novo > EXP_MAX || livre - n > EXP_MAX { return Err("Passou do limite de EXP.".into()); }
+                let p = self.pm(); p.exp_hab = livre - n; if classe { let c = p.classe.clone(); p.exp_classe.retain(|x| !(x.0 == c && x.1 == titulo)); if novo > 0 { p.exp_classe.push((c, titulo.clone(), novo)); } } else if let Some(x) = p.personalizadas.iter_mut().find(|x| x.num as i64 == k) { x.exp = novo; }
+                self.mudou(); if novo / EXP_HAB > antes / EXP_HAB { let t = titulo.trim(); self.anotar(format!("{} subiu para o nível {}", if t.is_empty() { "Habilidade" } else { t }, novo / EXP_HAB), String::new()); }
+            }
+            // Agilidade: cada rank gasta 100 do EXP de habilidades
             "agilidade" => {
-                let d = num(a, "d")?.signum() as i32; let livre = self.exp_livre(); let p = self.pm(); if d == 0 || !(0..=armas::AGILIDADE_MAX).contains(&(p.agilidade + d)) { return Err("A Agilidade já está no limite.".into()); }
-                if d > 0 && livre < armas::EXP_RANK { return Err(format!("Faltam {} de EXP no nível atual.", armas::EXP_RANK - livre)); } p.agilidade += d; p.xp = (p.xp - d * armas::EXP_RANK).min(100_000_000); let t = format!("Agilidade: {}", if d > 0 { "gastou 100 de EXP" } else { "devolveu 100 de EXP" }); let x = self.agilidade_texto(); self.anotar(t, x); self.mudou();
+                let d = num(a, "d")?.signum() as i32; let livre = self.p().exp_hab; let p = self.pm(); if d == 0 || !(0..=armas::AGILIDADE_MAX).contains(&(p.agilidade + d)) { return Err("A Agilidade já está no limite.".into()); }
+                if d > 0 && livre < armas::EXP_RANK { return Err(format!("Faltam {} de EXP de habilidades.", armas::EXP_RANK - livre)); } p.agilidade += d; p.exp_hab = lim(p.exp_hab - d * armas::EXP_RANK, 0, EXP_MAX); let t = format!("Agilidade: {}", if d > 0 { "gastou 100 de EXP" } else { "devolveu 100 de EXP" }); let x = self.agilidade_texto(); self.anotar(t, x); self.mudou();
             } "passarTurno" => extra = self.passar_turno()?, "acertoInimigo" => extra = self.acerto_inimigo()?,
             "ativarVisao" => extra = self.ativar_visao()?, "tirarVisao" => { self.pm().passiva = 0; self.mudou(); } "tirarElemento" => { self.pm().elemento_proprio.clear(); self.mudou(); }
             // separa marcas para o acerto do próximo ataque, ou devolve
@@ -361,7 +375,7 @@ impl Mesa {
             // habilidades personalizadas e inventário
             "anotarNovo" | "anotarApagar" => {
                 let l = match txt(a, "lista")? { "hab" => &mut self.pm().personalizadas, "item" => &mut self.pm().itens, _ => return Err("Lista desconhecida.".into()) };
-                if nome == "anotarNovo" { if l.len() >= 300 { return Err("A lista está cheia: o limite é 300.".into()); } let x = Anotado::default(); extra = json!({"num": x.num}); l.push(x); } else { let k = num(a, "num")?; l.retain(|x| x.num as i64 != k); } self.mudou();
+                if nome == "anotarNovo" { if l.len() >= 300 { return Err("A lista está cheia: o limite é 300.".into()); } let x = Anotado::default(); extra = json!({"num": x.num}); l.push(x); } else { let k = num(a, "num")?; let volta: i32 = l.iter().filter(|x| x.num as i64 == k).map(|x| x.exp).sum(); l.retain(|x| x.num as i64 != k); let p = self.pm(); p.exp_hab = lim(p.exp_hab + volta, 0, EXP_MAX); } self.mudou();
             }
             "itemPasso" => { let (k, d) = (num(a, "num")?, num(a, "d")?.signum() as i32); if let Some(x) = self.pm().itens.iter_mut().find(|x| x.num as i64 == k) { x.quantidade = lim(x.quantidade + d, 0, 999_999); } self.mudou(); }
             "xp" => { let n = num(a, "n")?; if n == 0 || n.abs() > 10_000_000 { return Err("Quantidade de XP inválida.".into()); } let antes = self.s.nivel;

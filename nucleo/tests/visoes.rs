@@ -67,3 +67,18 @@ fn as_outras() {
     // Cryo e Geo: usar habilidade também aplica o elemento em si
     for v in ["Cryo", "Geo"] { esc(&mut m, "visao", v); faz(&mut m, "encher", json!({"alvo": "energia"})); faz(&mut m, "habilidade", json!({"i": i})); assert_eq!(m.p().elemento_proprio, v); } drop(m); let _ = std::fs::remove_dir_all(d);
 }
+/// Cryo e Geo: o Memosprite tem o mesmo elemento e a passiva ativa vale para ele, mesmo quando o usuário erra
+#[test]
+fn memosprite_com_cryo_e_geo() {
+    let (mut m, d) = mesa("memo"); esc(&mut m, "classe", "Recordação"); campo(&mut m, "memoDados", "5d8");
+    let placa = |x: &Value| x["placas"][1].clone(); let num = |p: &Value| p["dano"].as_str().unwrap().split(' ').next().unwrap().parse::<i32>().unwrap();
+    for v in ["Cryo", "Geo"] {
+        esc(&mut m, "visao", v); esc(&mut m, "alvoElemento", "Nenhum"); let sem = placa(&golpe(&mut m).2); assert!(!sem["texto"].as_str().unwrap().contains("Dano Físico"), "só com a passiva ativa"); faz(&mut m, "ativarVisao", json!({}));
+        // 5d8 ganha 2d8; o Espadão do usuário continua sem dano do elemento
+        let x = golpe(&mut m).2; let com = placa(&x); assert!(com["texto"].as_str().unwrap().contains("Dano Físico: 2d8 (8, 8) = 16"), "{com}"); assert_eq!(num(&com) - num(&sem), 16); assert!(!x["placas"][0]["texto"].as_str().unwrap().contains("Dano Físico")); assert!(x["linhas"][1]["grupos"].to_string().contains("Dano Físico"));
+        // com reação, entram também os dados dela (3d6 em Geo + Geo, 4d6 Cryo em Cryo + Cryo)
+        esc(&mut m, "alvoElemento", v); let n = if v == "Cryo" { "2d6 (6, 6) = 28" } else { "1d6 (6) = 22" }; let t = placa(&golpe(&mut m).2)["texto"].as_str().unwrap().to_string(); assert!(t.contains(&format!("2d8 (8, 8) + {n}")), "{t}");
+        esc(&mut m, "alvoElemento", "Nenhum"); let mut k = 0; m.dado = Dado { rolar: Box::new(move |f| if f == 1000 { k += 1; if k == 4 { 1 } else { 1000 } } else { f }) }; campo(&mut m, "bonusPrecisao", "-100"); let x = faz(&mut m, "atacar", json!({}))["x"].clone(); campo(&mut m, "bonusPrecisao", "200"); assert_eq!((x["placas"][0]["acertou"].clone(), x["placas"][1]["acertou"].clone()), (json!(false), json!(true))); assert!(placa(&x)["texto"].as_str().unwrap().contains("Dano Físico"));
+    }
+    esc(&mut m, "visao", "Pyro"); assert!(!placa(&golpe(&mut m).2)["texto"].as_str().unwrap().contains("Dano Físico")); drop(m); let _ = std::fs::remove_dir_all(d);
+}

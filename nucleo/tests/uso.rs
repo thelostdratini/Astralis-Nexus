@@ -133,3 +133,18 @@ fn baixa_o_app_publicado() {
     let d = pasta("app"); let arq = d.join("atualizar").join("AstralisNexus.apk"); for _ in 0..2 { nucleo::atualizacao::baixar_app(&arq).unwrap(); } assert_eq!(nucleo::atualizacao::CHEGOU.load(std::sync::atomic::Ordering::Relaxed), 100);
     assert_eq!(fs::read_dir(arq.parent().unwrap()).unwrap().count(), 1); println!("{}", arq.display()); if let Ok(x) = std::env::var("COPIA") { fs::copy(&arq, x).unwrap(); } let _ = fs::remove_dir_all(d);
 }
+
+/// EXP de habilidades: gastar, devolver, subir de nível, guardar, trocar de classe e apagar a habilidade
+#[test]
+fn exp_de_habilidades() {
+    let d = pasta("exphab"); let mut m = Mesa::abrir(&d, false).unwrap(); let gasta = |m: &mut Mesa, l: &str, k: i64, n: i64| m.api("investir", &json!({"lista": l, "k": k, "n": n})).map(|_| ()); let (xp, nivel) = (m.p().xp, m.s.nivel);
+    let i = m.r.habilidades.iter().position(|h| h.classe == m.p().classe).unwrap() as i64; let outra = m.r.habilidades.iter().position(|h| h.classe != m.p().classe).unwrap() as i64; let k = faz(&mut m, "anotarNovo", json!({"lista": "hab"}))["x"]["num"].as_i64().unwrap(); faz(&mut m, "escrever", json!({"campo": format!("habNome.{k}"), "texto": "Corte", "fim": true}));
+    assert!(gasta(&mut m, "classe", i, 1).is_err()); faz(&mut m, "expHab", json!({"n": 1500})); assert!(gasta(&mut m, "classe", i, 1501).unwrap_err().contains("Faltam 1 ")); assert!(m.api("expHab", &json!({"n": 0})).is_err());
+    for (l, k, n) in [("classe", outra, 1), ("classe", -1, 1), ("classe", 999, 1), ("hab", 999_999, 1), ("x", k, 1), ("hab", k, 0), ("hab", k, -1), ("hab", k, i64::MIN + 1), ("hab", k, i64::MAX)] { assert!(gasta(&mut m, l, k, n).is_err(), "{l} {k} {n}"); } assert_eq!(m.p().exp_hab, 1500);
+    gasta(&mut m, "classe", i, 499).unwrap(); let v = faz(&mut m, "estado", json!({})); assert_eq!(v["v"]["habilidades"][0]["exp"], json!({"nivel": 0, "tem": 499, "de": 500, "total": 499})); gasta(&mut m, "classe", i, 121).unwrap(); gasta(&mut m, "hab", k, 700).unwrap(); gasta(&mut m, "hab", k, -100).unwrap(); assert!(gasta(&mut m, "hab", k, -601).unwrap_err().contains("Só há 600"));
+    let confere = |m: &mut Mesa| { let v = faz(m, "estado", json!({}))["v"].clone(); assert_eq!((v["expHab"].clone(), v["habilidades"][0]["exp"]["nivel"].clone(), v["habilidades"][0]["exp"]["tem"].clone(), v["personalizadasExp"][0].clone()), (json!(280), json!(1), json!(120), json!({"nivel": 1, "tem": 100, "de": 500, "total": 600}))); };
+    confere(&mut m); assert_eq!((m.p().xp, m.s.nivel), (xp, nivel)); assert!(m.salvar()); let enviada = faz(&mut m, "exportar", json!({}))["dados"].clone(); drop(m); let mut m = Mesa::abrir(&d, false).unwrap(); confere(&mut m); faz(&mut m, "receber", json!({"dados": enviada})); confere(&mut m);
+    // trocar de classe não perde o que já foi gasto; apagar a habilidade devolve o EXP; tirar nunca passa de 0
+    let c = m.p().classe.clone(); let o = m.r.classes.iter().find(|x| **x != c).unwrap().clone(); faz(&mut m, "escolher", json!({"campo": "classe", "valor": o})); assert!(m.r.habilidades.iter().filter(|h| h.classe == o).all(|h| m.exp_da_classe(h) == 0)); faz(&mut m, "escolher", json!({"campo": "classe", "valor": c})); confere(&mut m);
+    let k = m.p().personalizadas[0].num; faz(&mut m, "anotarApagar", json!({"lista": "hab", "num": k})); assert_eq!(m.p().exp_hab, 880); faz(&mut m, "expHab", json!({"n": -5000})); assert_eq!(m.p().exp_hab, 0); fs::remove_dir_all(d).unwrap();
+}

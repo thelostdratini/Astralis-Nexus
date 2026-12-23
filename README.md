@@ -22,7 +22,7 @@ O Windows pode avisar que o programa é desconhecido, porque ele não tem assina
 
 A partir da versão 1.1, o programa avisa ao abrir quando há versão nova. Clique em **Atualizar**: ele baixa, troca o arquivo e abre de novo. As fichas não mudam. Também dá para usar **Procurar atualização**, no fim do menu.
 
-A versão 2.5 saiu só para Windows. No Android, continue na 2.4 mesmo que o aviso apareça. Quando houver app novo, o aviso abre a página para baixar. Instale por cima, sem desinstalar: as fichas continuam.
+As versões 2.5 e 2.6 saíram só para Windows. No Android, continue na 2.4 mesmo que o aviso apareça. Quando houver app novo, o aviso abre a página para baixar. Instale por cima, sem desinstalar: as fichas continuam.
 
 Quem ainda tem a 1.1, 1.2 ou 1.3 precisa baixar a 1.4 à mão uma vez. Depois disso, volta a ser automático.
 

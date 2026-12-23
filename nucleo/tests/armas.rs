@@ -48,9 +48,10 @@ fn lanca_e_espadao() {
 #[test]
 fn agilidade() {
     let (mut m, d) = mesa("agil"); arma(&mut m, "espada"); let sobe = |m: &mut Mesa, d: i32| m.api("agilidade", &json!({"d": d}));
-    faz(&mut m, "xp", json!({"n": 99})); assert!(sobe(&mut m, 1).is_err()); faz(&mut m, "xp", json!({"n": 1})); assert_eq!((m.s.nivel, m.exp_livre()), (2, 0)); assert!(sobe(&mut m, 1).unwrap_err().contains("Faltam 100")); // gastar não faz voltar de nível
-    faz(&mut m, "xp", json!({"n": 150})); assert!(sobe(&mut m, 1).is_ok()); assert_eq!((m.s.nivel, m.p().xp, m.p().agilidade, armas::ataques(m.p())), (2, 150, 1, 1)); assert!(sobe(&mut m, -1).is_ok()); assert_eq!((m.p().xp, m.p().agilidade), (250, 0)); assert!(sobe(&mut m, -1).is_err());
-    faz(&mut m, "xp", json!({"n": 1_000_000})); for k in 1..=15 { assert!(sobe(&mut m, 1).is_ok()); assert_eq!(armas::ataques(m.p()), 1 + k / 5); } let xp = m.p().xp; assert!(sobe(&mut m, 1).is_err()); assert_eq!(m.p().xp, xp); assert_eq!(m.agilidade_texto(), "Nível 3, o máximo"); assert!(m.salvar()); assert_eq!(Mesa::abrir(&d, false).unwrap().p().agilidade, 15);
+    // gasta só o EXP de habilidades: o XP do personagem não conta nem muda
+    faz(&mut m, "xp", json!({"n": 250})); faz(&mut m, "expHab", json!({"n": 99})); assert!(sobe(&mut m, 1).unwrap_err().contains("Faltam 1 "));
+    faz(&mut m, "expHab", json!({"n": 51})); assert!(sobe(&mut m, 1).is_ok()); assert_eq!((m.s.nivel, m.p().xp, m.p().exp_hab, m.p().agilidade, armas::ataques(m.p())), (2, 250, 50, 1, 1)); assert!(sobe(&mut m, -1).is_ok()); assert_eq!((m.p().exp_hab, m.p().agilidade), (150, 0)); assert!(sobe(&mut m, -1).is_err());
+    faz(&mut m, "expHab", json!({"n": 1_000_000})); for k in 1..=15 { assert!(sobe(&mut m, 1).is_ok()); assert_eq!(armas::ataques(m.p()), 1 + k / 5); } let xp = m.p().exp_hab; assert!(sobe(&mut m, 1).is_err()); assert_eq!(m.p().exp_hab, xp); assert_eq!(m.agilidade_texto(), "Nível 3, o máximo"); assert!(m.salvar()); assert_eq!(Mesa::abrir(&d, false).unwrap().p().agilidade, 15);
     // só vale com Espada, Lança e Catalizador de Combate, e não se perde ao trocar de arma
     for (t, n) in [("arco", 1), ("espadao", 1), ("arcano", 1), ("conducao", 1), ("lanca", 4), ("combate", 4), ("espada", 4)] { arma(&mut m, t); assert_eq!(armas::ataques(m.p()), n, "{t}"); } drop(m); let _ = std::fs::remove_dir_all(d);
 }
