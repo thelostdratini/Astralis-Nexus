@@ -75,3 +75,19 @@ fn passa_a_ficha_para_outro_aparelho() {
     for x in [json!({"dados": "@@"}), json!({"dados": B.encode("oi")}), falso(json!({})), falso(json!({"astralis": "ficha", "formato": 2, "ficha": xml})), falso(json!({"astralis": "ficha", "formato": 1, "ficha": "<a/>"}))] { assert!(c.api("receber", &x).is_err(), "{x}"); }
     faz(&mut c, "receber", falso(json!({"astralis": "ficha", "formato": 1, "ficha": xml, "imagens": {"../../../config.xml": B.encode("nao e imagem")}}))); assert_eq!((c.p().id.len(), c.p().retrato.as_str()), (32, "")); let _ = (fs::remove_dir_all(da), fs::remove_dir_all(db), fs::remove_dir_all(pasta("recebe2")));
 }
+
+/// gravando ao fundo enquanto a pessoa mexe: a última mudança é a que fica, e o erro do disco chega na tela
+#[test]
+fn grava_ao_fundo_sem_perder_nada() {
+    use std::sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex}; use std::time::Duration;
+    let d = pasta("fundo"); let m = Arc::new(Mutex::new(Mesa::abrir(&d, false).unwrap())); let vai = Arc::new(AtomicBool::new(true));
+    let g = { let (m, vai) = (m.clone(), vai.clone()); std::thread::spawn(move || while vai.load(Ordering::Relaxed) { std::thread::sleep(Duration::from_millis(5)); Mesa::salvar_se_mudou(&m); }) };
+    for i in 0..400 { faz(&mut m.lock().unwrap(), "escrever", json!({"campo": "nome", "texto": format!("N{i}"), "fim": true})); std::thread::sleep(Duration::from_millis(4)); if i % 90 == 0 { assert!(m.lock().unwrap().salvar_pendente()); } }
+    assert!(m.lock().unwrap().salvar_pendente()); assert_eq!(faz(&mut Mesa::abrir(&d, false).unwrap(), "estado", json!({}))["v"]["cab"]["nome"], "N399");
+    // sem ninguém pedir, meio segundo depois também está no disco
+    faz(&mut m.lock().unwrap(), "escrever", json!({"campo": "nome", "texto": "Sozinha", "fim": true})); std::thread::sleep(Duration::from_millis(1200)); assert_eq!(faz(&mut Mesa::abrir(&d, false).unwrap(), "estado", json!({}))["v"]["cab"]["nome"], "Sozinha");
+    // disco com problema: o aviso aparece e o programa não diz que salvou
+    fs::remove_dir_all(d.join("Personagens")).unwrap(); fs::write(d.join("Personagens"), "x").unwrap(); faz(&mut m.lock().unwrap(), "escrever", json!({"campo": "nome", "texto": "Falha", "fim": true})); std::thread::sleep(Duration::from_millis(1200));
+    assert!(faz(&mut m.lock().unwrap(), "estado", json!({}))["v"]["erroSalvar"].is_string()); assert!(!m.lock().unwrap().salvar_pendente());
+    fs::remove_file(d.join("Personagens")).unwrap(); fs::create_dir(d.join("Personagens")).unwrap(); assert!(m.lock().unwrap().salvar_pendente()); vai.store(false, Ordering::Relaxed); g.join().unwrap(); fs::remove_dir_all(d).unwrap();
+}

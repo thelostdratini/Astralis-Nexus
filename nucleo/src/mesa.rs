@@ -8,7 +8,12 @@ use crate::{atualizacao, poliedro, som, troca, visao};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde_json::{json, Value};
 use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
+
+/// o disco: quem grava segura esta trava; dentro dela fica o resultado da última gravação feita ao fundo
+type Disco = Arc<Mutex<Option<Result<(), String>>>>;
+fn trava<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
 
 pub struct Linha { pub n: u64, pub hora: String, pub titulo: String, pub det: String }
 
@@ -16,7 +21,7 @@ pub struct Mesa {
     pub loja: Loja, pub cfg: Config, pub r: Regras, pub lista: Vec<Personagem>, pub i: usize, pub dado: Dado,
     /// status com bônus, status puro do Memosprite
     pub s: Status, pub sm: Status,
-    pub log: Vec<Linha>, conta: u64, pub avisos: Vec<String>, pub erro_salvar: Option<String>, sujo: Option<Instant>, hora: String,
+    pub log: Vec<Linha>, conta: u64, pub avisos: Vec<String>, pub erro_salvar: Option<String>, sujo: Option<Instant>, disco: Disco, hora: String,
     /// como estava antes de "Todos os artefatos": dono, resultado e as peças
     set_antes: Option<(String, [Artefato; 5], [Artefato; 5])>, nova: Option<atualizacao::Nova>, pub celular: bool,
 }
@@ -49,7 +54,7 @@ impl Mesa {
         if avisos.iter().any(|a| a.starts_with("As regras")) { cfg.regras = None; }
         if lista.is_empty() { lista.push(novo(&r)); } for p in &mut lista { ajustar(p, &r); }
         let i = lista.iter().position(|p| p.id == cfg.ultimo_id).unwrap_or(0);
-        let mut m = Mesa { loja, cfg, r, lista, i, dado: Dado::default(), s: Status::default(), sm: Status::default(), log: Vec::new(), conta: 0, avisos, erro_salvar: None, sujo: None, hora: String::new(), set_antes: None, nova: None, celular };
+        let mut m = Mesa { loja, cfg, r, lista, i, dado: Dado::default(), s: Status::default(), sm: Status::default(), log: Vec::new(), conta: 0, avisos, erro_salvar: None, sujo: None, disco: Disco::default(), hora: String::new(), set_antes: None, nova: None, celular };
         m.calcular(); Ok(m)
     }
     pub fn p(&self) -> &Personagem { &self.lista[self.i] }
@@ -75,12 +80,19 @@ impl Mesa {
 
     // ---- salvar
     pub fn salvar(&mut self) -> bool {
-        self.cfg.ultimo_id = self.p().id.clone();
-        match self.loja.salvar(self.p(), &self.cfg) { Ok(()) => { self.sujo = None; self.erro_salvar = None; true } Err(e) => { self.sujo = None; self.erro_salvar = Some(format!("Não consegui salvar em {}.\n{e}", self.loja.pasta.display())); false } }
+        self.cfg.ultimo_id = self.p().id.clone(); let disco = self.disco.clone(); let mut d = trava(&disco); *d = None;
+        match Loja::gravar_tudo(&self.loja.preparar(self.p(), &self.cfg)) { Ok(()) => { self.sujo = None; self.erro_salvar = None; true } Err(e) => { self.sujo = None; self.erro_salvar = Some(format!("Não consegui salvar em {}.\n{e}", self.loja.pasta.display())); false } }
     }
     /// chamado de tempos em tempos: salva meio segundo depois da primeira mudança
-    pub fn salvar_se_mudou(&mut self) { if self.sujo.is_some_and(|t| t.elapsed().as_millis() >= 500) { self.salvar(); } }
-    pub fn salvar_pendente(&mut self) -> bool { self.sujo.is_none() && self.erro_salvar.is_none() || self.salvar() }
+    /// a ficha é copiada num instante e o disco trabalha com o programa já solto; as gravações saem sempre na ordem
+    pub fn salvar_se_mudou(m: &Mutex<Mesa>) {
+        let mut s = trava(m); if !s.sujo.is_some_and(|t| t.elapsed().as_millis() >= 500) { return; }
+        s.cfg.ultimo_id = s.p().id.clone(); let (l, onde, disco) = (s.loja.preparar(s.p(), &s.cfg), s.loja.pasta.clone(), s.disco.clone()); let mut d = trava(&disco); s.sujo = None; drop(s);
+        *d = Some(Loja::gravar_tudo(&l).map_err(|e| format!("Não consegui salvar em {}.\n{e}", onde.display())));
+    }
+    fn colher(&mut self, r: Option<Result<(), String>>) { if let Some(r) = r { self.erro_salvar = r.err(); } }
+    /// espera a gravação em andamento, se houver, antes de responder
+    pub fn salvar_pendente(&mut self) -> bool { let r = trava(&self.disco).take(); self.colher(r); self.sujo.is_none() && self.erro_salvar.is_none() || self.salvar() }
     fn exigir_salvo(&mut self) -> Result<(), String> { if self.salvar_pendente() { Ok(()) } else { Err(self.erro_salvar.clone().unwrap_or_default()) } }
 
     // ---- campos de número
@@ -167,7 +179,7 @@ impl Mesa {
     // ---- porta de entrada da tela
     pub fn api(&mut self, nome: &str, a: &Value) -> Result<Value, String> {
         if let Some(h) = a["hora"].as_str() { self.hora = h.chars().take(5).collect(); }
-        let mut extra = Value::Null;
+        let r = self.disco.try_lock().ok().and_then(|mut d| d.take()); self.colher(r); let mut extra = Value::Null;
         match nome {
             "estado" => { extra = json!({"avisos": std::mem::take(&mut self.avisos)}); }
             "corpos" => return Ok(poliedro::todos()),

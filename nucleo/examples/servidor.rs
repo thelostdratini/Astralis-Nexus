@@ -7,7 +7,7 @@ use std::{net::TcpListener, sync::{Arc, Mutex}};
 fn main() {
     let a: Vec<String> = std::env::args().collect(); let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui"); let porta = a.get(2).map_or("8770", |p| p.as_str());
     let m = Arc::new(Mutex::new(Mesa::abrir(a[1].as_ref(), a.get(3).is_some()).unwrap())); let l = TcpListener::bind(format!("127.0.0.1:{porta}")).unwrap(); println!("http://localhost:{porta}");
-    { let m = m.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_millis(250)); nucleo::trancar(&m).salvar_se_mudou(); }); }
+    { let m = m.clone(); std::thread::spawn(move || loop { std::thread::sleep(std::time::Duration::from_millis(250)); Mesa::salvar_se_mudou(&m); }); }
     for c in l.incoming().flatten() {
         let (m, ui) = (m.clone(), ui.clone());
         std::thread::spawn(move || {

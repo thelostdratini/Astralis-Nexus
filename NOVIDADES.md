@@ -2,6 +2,11 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.3
+
+- Tudo mais fluido, no computador e no celular: ataque e dados 3D, aba Set, troca de abas, barras de Vida e Energia e digitação.
+- A ficha é salva sem segurar o programa, e as imagens carregam antes de você abrir a aba.
+
 ## 2.2
 
 - No celular, as abas ficam dentro do menu ☰ e embaixo aparece só a que está em uso.

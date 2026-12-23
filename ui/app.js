@@ -3,7 +3,7 @@
 const ABAS = ['Ficha', 'Personagem', 'Combate', 'Habilidades', 'Memosprite', 'Set', 'Nível e XP', 'Regras'];
 const CENA = { Ficha: 'mondstadt', Personagem: 'sumeru', Combate: 'inazuma', Habilidades: 'liyue', Memosprite: 'sumeru', Set: 'inazuma', 'Nível e XP': 'liyue', Regras: 'mondstadt' };
 let V = null, pagina = 'Ficha', ligados = [], fixos = [], concluir = null, naMesa = [];
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), escreve = (e, t) => { t = String(t); if (e.textContent !== t) e.textContent = t; };
 
 // ---- conversa com o núcleo: um pedido por vez, na ordem
 const nativo = window.__TAURI__ && window.__TAURI__.core;
@@ -21,10 +21,10 @@ const agir = (nome, args) => api(nome, args).catch(e => perguntar(String(e), ['F
 function receber(v) {
   const antes = V; V = v; const refaz = !antes || antes.id !== v.id || chave(antes) !== chave(v) || pagina === 'Memosprite' && !v.memo.tem;
   if (v.erroSalvar && (!antes || antes.erroSalvar !== v.erroSalvar)) perguntar(v.erroSalvar, ['Fechar']);
-  if (refaz) { if (antes && antes.id !== v.id) resultado = mesaAtaque = null; montar(); } else for (const f of [...fixos, ...ligados]) f();
+  if (refaz) { if (antes && antes.id !== v.id) { resultado = mesaAtaque = null; adiantar(); } montar(); } else for (const f of [...fixos, ...ligados]) f();
 }
 // o que muda o desenho da página, e não só os números dela
-const chave = v => pagina === 'Set' ? JSON.stringify([v.set.todos, v.set.desfazer, v.set.pecas.map(p => [p.estrelas, p.principal, p.antigos, p.secundarios.map(s => [s.nome, s.opcoes])])]) : pagina === 'Nível e XP' ? String(v.nivel.linhas.length) : pagina === 'Habilidades' ? v.escolhas.classe : '';
+const chave = v => pagina === 'Nível e XP' ? String(v.nivel.linhas.length) : pagina === 'Habilidades' ? JSON.stringify(v.habilidades.map(x => [x.i, x.nome, x.tipo, x.custo])) : '';
 
 // ---- montar elementos
 function h(tag, p, ...filhos) {
@@ -33,7 +33,7 @@ function h(tag, p, ...filhos) {
   e.append(...filhos.flat().filter(f => f != null)); return e;
 }
 function ligar(f) { ligados.push(f); f(); return f; }
-const texto = (tag, f, p) => { const e = h(tag, p); ligar(() => { const t = f(); if (e.textContent !== t) e.textContent = t; }); return e; };
+const texto = (tag, f, p) => { const e = h(tag, p); ligar(() => escreve(e, f())); return e; };
 const bt = (t, f, p) => h('button', { type: 'button', textContent: t, onclick: f, ...p }), dica = t => h('div.dica', { textContent: t });
 const cartao = (t, ...c) => h('section.cartao', null, h('h2', { textContent: t }), h('div', null, ...c));
 const campo = (t, c) => h('div.campo', null, h('span', { textContent: t }), c), espaco = (t, ...c) => h('div.espaco', null, h('span', { textContent: t }), ...c);
@@ -52,11 +52,23 @@ function lista(op, le, muda, nome, p = {}) {
   ligar(() => { if (e.value !== String(le())) e.value = le(); }); return e;
 }
 const escolha = (c, nome, p) => lista(V.opcoes[c], () => V.escolhas[c], v => agir('escolher', { campo: c, valor: v }), nome, p);
+// um pedaço da página que só é refeito quando a chave dele muda; no resto do tempo, só os números dele são atualizados
+function parte(chaveDe, faz, depois) {
+  let no, k, meus = []; ligar(() => {
+    const nova = chaveDe(); if (nova === k) { for (const f of meus) f(); return; } k = nova;
+    const fora = ligados; ligados = []; let e; try { e = faz(); meus = ligados; } finally { ligados = fora; }
+    if (no) { const a = no.contains(document.activeElement) && document.activeElement.getAttribute('aria-label'); no.replaceWith(e); if (a) focar(e, a); } no = e; if (depois) depois();
+  }); return no;
+}
+const focar = (onde, nome) => { const e = [...onde.querySelectorAll('[aria-label]')].find(x => x.getAttribute('aria-label') === nome); if (e) e.focus({ preventScroll: true }); };
 function marca(t, le, muda, cls) { const e = h('input', { type: 'checkbox', onchange: () => muda(e.checked) }); ligar(() => e.checked = le()); return h('label.' + (cls || 'lig'), null, e, t); }
 
 // ---- imagens
 const imagens = new Map();
 function figura(nome) { if (!imagens.has(nome)) { if (imagens.size > 12) { const k = imagens.keys().next().value; imagens.get(k).then(u => u && URL.revokeObjectURL(u)); imagens.delete(k); } imagens.set(nome, chamar('imagem', { nome }).then(b => b ? URL.createObjectURL(new Blob([Dados.bytes(b)])) : null).catch(() => null)); } return imagens.get(nome); }
+// deixa as imagens da ficha prontas antes de alguém abrir a aba delas
+const folga = f => (window.requestIdleCallback || (g => setTimeout(g, 200)))(f, { timeout: 2000 });
+function adiantar() { const id = V.id, l = [V.imagens.retrato, V.imagens.arma, V.imagens.memo, ...V.set.pecas.map(p => p.imagem)].filter(n => n && !imagens.has(n)), vai = () => { if (V.id !== id || !l.length) return; figura(l.shift()).then(() => folga(vai)); }; folga(vai); }
 function escolherArquivo(tipo) { return new Promise(ok => { const e = h('input', { type: 'file', accept: tipo, hidden: true, onchange: () => { ok(e.files[0]); e.remove(); }, oncancel: () => e.remove() }); document.body.append(e); e.click(); }); }
 const base64 = b => new Promise((ok, ruim) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1] || ''); l.onerror = ruim; l.readAsDataURL(b); });
 async function prepararImagem(arq) {
@@ -67,17 +79,17 @@ async function prepararImagem(arq) {
 function quadro(c, le, legenda, p = {}) {
   const im = h('img', { alt: '' }), tx = h('span', { textContent: legenda }), x = h('span.tira', { textContent: '×', title: 'Tirar a imagem', role: 'button', nome: 'Tirar a imagem', onclick: e => { e.stopPropagation(); agir('tirarImagem', { campo: c }); } });
   const b = h('button.quadro' + (p.cls ? '.' + p.cls : ''), { type: 'button', nome: legenda, title: p.padrao ? 'Clique para trocar o desenho por uma imagem sua.' : 'Clique para escolher uma imagem.', onclick: async () => { const a = await escolherArquivo('image/*'); if (!a) return; try { await api('guardarImagem', { campo: c, dados: await prepararImagem(a) }); } catch (e) { perguntar(String(e), ['Fechar']); } }, oncontextmenu: e => { e.preventDefault(); if (le() && !V.celular) agir('tirarImagem', { campo: c }); } }, tx, im, x);
-  let antes; ligar(() => { const n = le(); if (n === antes) return; antes = n; const poe = (u, des) => { im.hidden = !u; tx.hidden = !!u; if (u) im.src = u; im.className = des ? 'des' + (p.apagado ? ' apagado' : '') : ''; }; x.hidden = !n; if (!n) poe(p.padrao, true); else figura(n).then(u => { if (antes === n) poe(u || p.padrao, !u); }); }); return b;
+  let antes; ligar(() => { const n = le(); if (n === antes) return; antes = n; const poe = (u, des) => { im.hidden = !u; tx.hidden = !!u; if (u && im.getAttribute('src') !== u) im.src = u; im.className = des ? 'des' + (p.apagado ? ' apagado' : '') : ''; }; x.hidden = !n; if (!n) poe(p.padrao, true); else figura(n).then(u => { if (antes === n) poe(u || p.padrao, !u); }); }); return b;
 }
 
-// ---- barra viva: na perda, um rastro vermelho escorre atrás; no ganho, um brilho mostra até onde vai encher
+// ---- barra viva (o que se move é a posição, não a largura, para a placa de vídeo cuidar sozinha): na perda, um rastro vermelho escorre atrás; no ganho, um brilho mostra até onde vai encher
 function barra(cor, le, nome, alta, onde) {
-  const r = h('i'), c = h('i.' + cor), t = h('b'), d = h('b.dif'), g = h('div.barra' + (alta ? '.alta' : ''), null, r, c, t, d); let antes = null, de_quem;
-  const f = () => { if (de_quem !== V.id) { de_quem = V.id; antes = null; } const [v, m] = le(), pc = 100 * Math.max(0, v) / Math.max(1, m); t.textContent = nome + '  ' + v + ' / ' + m; if (antes && antes[0] === v && antes[1] === m) return; const de = c.style.width || '0%', dif = antes ? v - antes[0] : 0; antes = [v, m]; c.style.width = pc + '%'; if (!dif || !c.animate) return;
-    const e = 'cubic-bezier(.22,.8,.36,1)', perto = getComputedStyle(c).width; c.getAnimations().forEach(a => a.cancel()); r.getAnimations().forEach(a => a.cancel()); void perto;
-    if (dif < 0) { r.style.background = '#E2543F'; r.style.width = '0'; c.animate([{ width: de }, { width: pc + '%' }], { duration: 550, easing: e }); r.animate([{ width: de }, { width: de, offset: .385, easing: e }, { width: pc + '%' }], { duration: 1300 }); }
-    else { r.style.background = '#FFF6C8CC'; r.style.width = '0'; r.animate([{ width: pc + '%' }, { width: pc + '%' }], { duration: 800 }); c.animate([{ width: de }, { width: pc + '%' }], { duration: 800, easing: e }); }
-    d.textContent = dif > 0 ? '+' + dif : '−' + -dif; d.style.color = dif < 0 ? '#fff' : '#F4FFE0'; d.getAnimations().forEach(a => a.cancel()); d.animate([{ opacity: 1 }, { opacity: 1, offset: .44 }, { opacity: 0 }], { duration: 1600 }); };
+  const r = h('i'), c = h('i.' + cor), t = h('b'), d = h('b.dif'), g = h('div.barra' + (alta ? '.alta' : ''), null, r, c, t, d), onde0 = 'translateX(-100%)'; let antes = null, de_quem, vivas = []; r.style.transform = onde0;
+  const f = () => { if (de_quem !== V.id) { de_quem = V.id; antes = null; } const [v, m] = le(), pc = 100 * Math.max(0, v) / Math.max(1, m); escreve(t, nome + '  ' + v + ' / ' + m); if (antes && antes[0] === v && antes[1] === m) return; const de = c.style.transform || onde0, vai = `translateX(${Math.min(100, pc) - 100}%)`, dif = antes ? v - antes[0] : 0; antes = [v, m]; c.style.transform = vai; if (!dif || !c.animate) return;
+    const e = 'cubic-bezier(.22,.8,.36,1)'; for (const x of vivas) x.cancel(); vivas = [];
+    if (dif < 0) { r.style.background = '#E2543F'; vivas.push(c.animate([{ transform: de }, { transform: vai }], { duration: 550, easing: e }), r.animate([{ transform: de }, { transform: de, offset: .385, easing: e }, { transform: vai }], { duration: 1300 })); }
+    else { r.style.background = '#FFF6C8CC'; vivas.push(r.animate([{ transform: vai }, { transform: vai }], { duration: 800 }), c.animate([{ transform: de }, { transform: vai }], { duration: 800, easing: e })); }
+    d.textContent = dif > 0 ? '+' + dif : '−' + -dif; d.style.color = dif < 0 ? '#fff' : '#F4FFE0'; vivas.push(d.animate([{ opacity: 1 }, { opacity: 1, offset: .44 }, { opacity: 0 }], { duration: 1600 })); };
   (onde || ligados).push(f); f(); return g;
 }
 
@@ -122,22 +134,31 @@ function moldura() {
   $('lateral').append(h('img.logo', { src: 'icone.png', alt: '' }), h('h1', { textContent: 'Astralis Nexus' }), quem, h('div.dois', null, bt('Novo', async () => { terminar(); pagina = 'Personagem'; await agir('novo'); gaveta(false); }), bt('Excluir', async () => { terminar(); if (await perguntar('Excluir ' + V.cab.nome + '?\nA ficha vai para a pasta Excluidos, dentro da pasta dos dados.', ['Excluir', 'Cancelar']) === 0) { await agir('excluir'); gaveta(false); } })), salvar, h("div.dois.passar", null, bt("Enviar ficha", enviarFicha, { title: "Cria um arquivo com esta ficha e as imagens dela, para abrir em outro computador ou celular" }), bt("Receber ficha", receberFicha, { title: "Abre uma ficha enviada de outro computador ou celular" })),
     ...(V.celular ? [] : [borda('Remover bordas', 'sem', 'Tira a barra do topo da janela e a de rolagem. A página continua rolando pela rodinha do mouse, e os botões de minimizar e fechar passam para dentro do programa.', ''), borda('Deixar bordas pretas', 'pretas', 'Deixa pretas a barra do topo da janela e a de rolagem', '.op2')]),
     ...ABAS.map(aba), h('div.versao', { textContent: 'Versão ' + V.versao }), bt('Procurar atualização', () => procurarAtualizacao(true), { className: 'atualiza' }));
-  $('sombra').onclick = () => gaveta(false); { const t = h("b"), b = h("button", { type: "button", title: "Abrir o menu", onclick: () => gaveta(true) }, h("span", { textContent: "☰" }), t); fixos.push(() => { t.textContent = pagina; b.setAttribute("aria-label", "Aba " + pagina + ". Abrir o menu"); }); $("abas").append(b); }
-  const visao = h('img.visao', { alt: '' }), nome = h('div.nome'), tit = h('div.tit'), lin = h('div.lin'); fixos.push(() => { const c = V.cab; visao.src = 'visao_' + c.elemento.replace('á', 'a') + '.png'; nome.textContent = c.nome; tit.textContent = c.titulo; tit.hidden = !c.titulo; lin.textContent = c.linha; });
+  $('sombra').onclick = () => gaveta(false); { const t = h("b"), b = h("button", { type: "button", title: "Abrir o menu", onclick: () => gaveta(true) }, h("span", { textContent: "☰" }), t); fixos.push(() => { if (t.textContent === pagina) return; t.textContent = pagina; b.setAttribute("aria-label", "Aba " + pagina + ". Abrir o menu"); }); $("abas").append(b); }
+  const visao = h('img.visao', { alt: '' }), nome = h('div.nome'), tit = h('div.tit'), lin = h('div.lin'); fixos.push(() => { const c = V.cab; const u = 'visao_' + c.elemento.replace('á', 'a') + '.png'; if (visao.getAttribute('src') !== u) visao.src = u; escreve(nome, c.nome); escreve(tit, c.titulo); tit.hidden = !c.titulo; escreve(lin, c.linha); });
   const maxi = bt('\uE922', () => janela('maximizar'), { title: 'Maximizar', nome: 'Maximizar' }), bj = h('div.janela', null, bt('\uE921', () => janela('minimizar'), { title: 'Minimizar', nome: 'Minimizar' }), maxi, bt('\uE8BB', () => janela('fechar'), { title: 'Fechar o programa', nome: 'Fechar o programa' })); fixos.push(() => { const sem = V.cfg.bordas === 'sem' && !V.celular; bj.hidden = !sem; document.body.classList.toggle('sem', sem); document.body.classList.toggle('pretas', V.cfg.bordas === 'pretas'); $('topo').toggleAttribute('data-tauri-drag-region', sem); });
   // as barras vivem na moldura: trocar de aba não repete a animação
   $('topo').append(bt('☰', () => gaveta(true), { className: 'hamb', nome: 'Menu' }), h('div.barras', null, barra('verde', () => V.vida, 'Vida', false, fixos), barra('ouro', () => V.energia, 'Energia', false, fixos)), h('div.quem', null, nome, tit, lin), visao, bj);
 }
 function fecharSemSalvar() { perguntar("Não consegui salvar. Fechar mesmo assim?", ["Fechar mesmo assim", "Voltar"]).then(i => { if (i === 0) janela("fecharJa"); }); }
 const janela = acao => chamar('janela', { acao }).catch(() => { });
+// as páginas já montadas ficam guardadas: voltar a uma aba só atualiza os números dela
+let guardadas = new Map(), dono = '';
 function montar() {
-  terminar(); if (pagina === 'Memosprite' && !V.memo.tem) pagina = 'Ficha'; const c = $('corpo'), y = c.scrollTop, foco = document.activeElement && c.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null; ligados = [];
-  for (const f of fixos) f(); $('fundo').style.backgroundImage = `url(${CENA[pagina]}.jpg)`; c.className = 'pg' + ABAS.indexOf(pagina);
-  c.replaceChildren(PAGINAS[pagina]()); c.scrollTop = y; if (foco) { const e = [...c.querySelectorAll('[aria-label]')].find(x => x.getAttribute('aria-label') === foco); if (e) e.focus({ preventScroll: true }); }
-  medir();
+  terminar(); if (pagina === 'Memosprite' && !V.memo.tem) pagina = 'Ficha'; const c = $('corpo'), y = c.scrollTop, foco = document.activeElement && c.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+  for (const f of fixos) f(); cenario(CENA[pagina]); altura();
+  const d = V.id + JSON.stringify(V.opcoes); if (d !== dono) { guardadas.clear(); dono = d; } const k = chave(V); let g = guardadas.get(pagina);
+  if (g && g.k === k) { ligados = g.ligados; for (const f of ligados) f(); } else { ligados = []; g = { k, no: PAGINAS[pagina]() }; g.ligados = ligados; guardadas.set(pagina, g); }
+  c.className = 'pg' + ABAS.indexOf(pagina); if (c.firstChild !== g.no || c.childNodes.length !== 1) c.replaceChildren(g.no); if (y) c.scrollTop = y; if (foco && !c.contains(document.activeElement)) focar(c, foco);
+  if (pagina === 'Set') caberSet(); if (pagina === 'Combate') tamanhoDados();
 }
+// o cenário só troca depois de pronto, para não piscar
+const cenas = {}, cena = n => cenas[n] || (cenas[n] = Object.assign(new Image(), { src: n + '.jpg' })); let cenaAtual = '';
+function cenario(n) { if (n === cenaAtual) return; cenaAtual = n; const poe = () => { if (cenaAtual === n) $('fundo').style.backgroundImage = `linear-gradient(#1C233859,#1C233859),url(${n}.jpg)`; }; cena(n).decode().then(poe, poe); }
 // alturas que dependem do tamanho da janela
-function medir() { const c = $('corpo'); c.style.setProperty('--alt', Math.max(290, Math.min(1000, c.clientHeight - 440)) + 'px'); if (pagina === 'Set') caberSet(); tamanhoDados(); }
+let altAtual = 0; function altura() { const c = $('corpo'), a = Math.max(290, Math.min(1000, c.clientHeight - 440)); if (a !== altAtual) { altAtual = a; c.style.setProperty('--alt', a + 'px'); } }
+function medir() { altura(); if (pagina === 'Set') caberSet(); tamanhoDados(); }
+let medindo = 0; const medirLogo = () => { if (!medindo) medindo = requestAnimationFrame(() => { medindo = 0; medir(); }); };
 
 // ---- páginas
 const PAGINAS = {
@@ -152,9 +173,9 @@ function pgFicha() {
   ligar(() => { arma.style.background = `linear-gradient(${(TOM_RANK[V.escolhas.rank] || TOM_RANK.E).join()})`; rank.style.color = LETRA_RANK[V.escolhas.rank] || LETRA_RANK.E; });
   const usa = h('div.espaco.usa', null, h('span', { textContent: 'Atributos:' }), escolha('tipoDano', 'Atributos', { dica: 'Muda sozinho quando você troca de arma. Você também pode escolher à mão.' }), texto('div.rola', () => V.rolagem), texto('div.dica', () => V.conta));
   const qArma = cartao('Arma', h('div.arma', null, arma, h('div.tres.alt', null, espaco('Rank:', rank), espaco('Dados:', entrada('dados', 'Dados', { dica: 'Exemplos: 2d6 ou 1d8 + 3' })), espaco('Atri:', entrada('atri', 'Atri'))), h('div.desc.alt', null, h('span.rot', { textContent: 'Descrição da arma:' }), entrada('armaDescricao', 'Descrição da arma', { area: true }), usa)));
-  const n = h('b'), t = h('div.rot'), d = h('div.dica'), pts = h('div.pts', null, n, h('div', null, t, d)); ligar(() => { const p = V.pontos, c = p.n < 0 ? '#B03024' : p.n > 0 ? '#3E7A3A' : '#6A6055'; n.textContent = Math.abs(p.n); n.style.color = c; pts.style.borderColor = p.n === 0 ? '#C9A050' : c; t.textContent = p.titulo; d.textContent = p.detalhe; });
+  const n = h('b'), t = h('div.rot'), d = h('div.dica'), pts = h('div.pts', null, n, h('div', null, t, d)); ligar(() => { const p = V.pontos, c = p.n < 0 ? '#B03024' : p.n > 0 ? '#3E7A3A' : '#6A6055'; escreve(n, Math.abs(p.n)); n.style.color = c; pts.style.borderColor = p.n === 0 ? '#C9A050' : c; escreve(t, p.titulo); escreve(d, p.detalhe); });
   const cor = ['#F07B4B', '#55BFEF', '#F0B53A', '#B99AE0', '#74C2A8', '#A5C83B'], atr = V.atributos.map((a, k) => h('div.atr', null, h('span', { textContent: a.nome, style: 'background:' + cor[k] }), bt('−', () => agir('passo', { k, d: -1 }), { nome: 'Diminuir ' + a.nome }), entrada('atributo.' + k, a.nome), bt('+', () => agir('passo', { k, d: 1 }), { nome: 'Aumentar ' + a.nome }), texto('b', () => V.atributos[k].mod)));
-  const st = h('div.lst', null, V.status.map((s, i) => { const v = h('b'), l = h('div.st', null, h('span', { textContent: s.nome }), v); ligar(() => { const x = V.status[i]; v.textContent = x.valor; l.className = 'st' + (x.bonus > 0 ? ' mais' : x.bonus < 0 ? ' menos' : ''); v.title = x.bonus ? 'Inclui bônus temporário' : ''; }); return l; }));
+  const st = h('div.lst', null, V.status.map((s, i) => { const v = h('b'), l = h('div.st', null, h('span', { textContent: s.nome }), v); ligar(() => { const x = V.status[i], cl = 'st' + (x.bonus > 0 ? ' mais' : x.bonus < 0 ? ' menos' : ''); escreve(v, x.valor); if (l.className !== cl) l.className = cl; v.title = x.bonus ? 'Inclui bônus temporário' : ''; }); return l; }));
   const notas = entrada('anotacoes', 'Anotações', { area: true }); notas.className = 'notas';
   return h('div', null, h('div.cols.fic1', null, cartao('Retrato', quadro('retrato', () => V.imagens.retrato, 'Imagem do personagem', { cls: 'pe.retr' })), qArma), h('div.cols.fic2', null, cartao('Atributos', pts, atr, dica('O último número é o modificador.')), cartao('Status', st), cartao('Anotações', notas)));
 }
@@ -184,7 +205,7 @@ async function atacar() {
 }
 // os dados rolam de 2 em 2, sem misturar categorias; quanto mais rodadas, mais rápida cada uma
 const terminar = () => { const c = concluir; concluir = null; if (c) c(); };
-function tamanhoDados() { for (const m of document.querySelectorAll('.mesa')) if (m.clientWidth && m.dataset.n) { m.style.setProperty('--t', Math.max(.5, Math.min(1.55, (m.clientWidth - 14) / (74 * m.dataset.n)))); } for (const d of naMesa) if (d.pronto) d.desenhar(d.pose); }
+function tamanhoDados() { for (const m of document.querySelectorAll('.mesa')) if (m.clientWidth && m.dataset.n) { m.style.setProperty('--t', Math.max(.5, Math.min(1.55, (m.clientWidth - 14) / (74 * m.dataset.n)))); } for (const d of naMesa) d.lado = 0; for (const d of naMesa) if (d.pronto) { d.medir(); d.desenhar(d.pose); }; }
 function rolarDados(mesa, linhas, fim) {
   terminar(); mesa.replaceChildren(); const pecas = [], grupos = [], levas = []; let cheia = 1;
   for (const l of linhas) { if (l.nome) mesa.append(h('div.rot', { textContent: l.nome })); const w = h('div.linha'); let fase = 2; const conta = {};
@@ -196,7 +217,7 @@ function rolarDados(mesa, linhas, fim) {
   const passo = () => { if (vez >= 0) levas[vez][1].forEach(d => d.parar()); if (++vez >= levas.length) { pulou = false; terminar(); return; } const [e, ds] = levas[vez], bat = []; e.classList.remove('escondido'); ds.forEach((d, i) => { d.el.classList.remove('escondido'); bat.push(...d.lancar(tempo - 30, i ? tempo / 12 : 0)); }); if (V.cfg.som) Dados.tocar(bat); relogio = setTimeout(passo, tempo); }; passo();
 }
 function pgHabilidades() {
-  const l = V.habilidades.map((x, i) => { const b = bt('Usar', () => agir('habilidade', { i: x.i })); ligar(() => { const y = V.habilidades[i]; b.disabled = !y.pode; b.textContent = y.pode ? 'Usar' : 'Sem energia'; }); return cartao(x.nome, h('div.habl', null, h('div', null, h('div.tp', { textContent: 'Tipo: ' + x.tipo + '   •   Custo de Energia: ' + x.custo }), texto('div.ef', () => V.habilidades[i].efeito)), b)); });
+  const l = V.habilidades.map((x, i) => { const b = bt('Usar', () => agir('habilidade', { i: x.i })); ligar(() => { const y = V.habilidades[i]; b.disabled = !y.pode; escreve(b, y.pode ? 'Usar' : 'Sem energia'); }); return cartao(x.nome, h('div.habl', null, h('div', null, h('div.tp', { textContent: 'Tipo: ' + x.tipo + '   •   Custo de Energia: ' + x.custo }), texto('div.ef', () => V.habilidades[i].efeito)), b)); });
   return h('div.cols.hab', null, h('div', null, l), cartao('Registro', dica('Usar gasta a energia e rola os dados do texto. Cura, escudo e efeitos no alvo você aplica na aba Combate.'), registro()));
 }
 function pgMemo() {
@@ -206,10 +227,11 @@ function pgMemo() {
 }
 const FUNDO_SET = { 5: '#6E4F35,#B5812F,#EBC25E', 4: '#3F3563,#6E4FA3,#A97FD6' }, ESTRELAS = [[0, 'Sem artefato'], [3, '★★★'], [4, '★★★★'], [5, '★★★★★']];
 function pgSet() {
-  const op = [...(V.set.todos ? [] : [[0, 'Mudar todos']]), ...[3, 4, 5].map(n => [n, 'Todos os artefatos ' + n + ' estrelas']), ...(V.set.desfazer ? [['d', 'Desfazer']] : [])];
-  const todos = lista(op, () => V.set.todos, v => v === 'd' ? agir('desfazerTodos') : +v ? agir('todos', { v: +v }) : null, 'Todos os artefatos', { dica: 'Muda as estrelas das cinco peças de uma vez. Principal, secundários e pontos que ainda cabem são mantidos.' });
-  const tot = cartao('Total do Set', h('div.totset', null, texto('div.forte', () => V.set.total || 'Nenhum bônus ainda. Escolha as estrelas de cada peça abaixo.'), todos), h('div.dica.some', { textContent: 'Cada peça tem os próprios Pontos de Aprimoramento. Use as setas ▲ ▼ para distribuir. Valor final = base + (base × pontos).' })); tot.classList.add('tot'); tot.firstChild.classList.add('some');
-  return h('div#set'.replace('#set', ''), { id: 'set' }, tot, h('div.pecas', null, V.set.pecas.map(peca)));
+  const op = () => [...(V.set.todos ? [] : [[0, 'Mudar todos']]), ...[3, 4, 5].map(n => [n, 'Todos os artefatos ' + n + ' estrelas']), ...(V.set.desfazer ? [['d', 'Desfazer']] : [])];
+  const todos = () => lista(op(), () => V.set.todos, v => v === 'd' ? agir('desfazerTodos') : +v ? agir('todos', { v: +v }) : null, 'Todos os artefatos', { dica: 'Muda as estrelas das cinco peças de uma vez. Principal, secundários e pontos que ainda cabem são mantidos.' });
+  const tot = cartao('Total do Set', h('div.totset', null, texto('div.forte', () => V.set.total || 'Nenhum bônus ainda. Escolha as estrelas de cada peça abaixo.'), parte(() => V.set.todos + '|' + V.set.desfazer, todos)), h('div.dica.some', { textContent: 'Cada peça tem os próprios Pontos de Aprimoramento. Use as setas ▲ ▼ para distribuir. Valor final = base + (base × pontos).' })); tot.classList.add('tot'); tot.firstChild.classList.add('some');
+  const chaveDe = p => JSON.stringify([p.estrelas, p.principal, p.antigos, p.secundarios.map(s => [s.nome, s.opcoes])]);
+  return h('div', { id: 'set' }, tot, h('div.pecas', null, V.set.pecas.map((_, k) => parte(() => chaveDe(V.set.pecas[k]), () => peca(V.set.pecas[k], k), caberLogo))));
 }
 function peca(p, k) {
   const muda = (que, x) => agir('artefato', { k, que, ...x }), q = quadro('set.' + k, () => V.set.pecas[k].imagem, 'Imagem', { padrao: 'artefato_' + p.nome.replace('ó', 'o') + (p.estrelas ? '_' + p.estrelas : '') + '.png', apagado: !p.estrelas }); q.style.background = `linear-gradient(${FUNDO_SET[p.estrelas] || '#50546F,#4C7D97,#55A9B8'})`;
@@ -217,20 +239,22 @@ function peca(p, k) {
   if (!p.estrelas) c.push(...(p.antigos ? [h('div.rot', { textContent: 'Valores antigos: ' + p.antigos }), dica('Continuam somando até você escolher as estrelas.'), bt('Apagar valores antigos', () => muda('apagar'), { style: 'margin-top:8px' })] : [dica('Escolha as estrelas para montar esta peça.')]));
   else {
     c.push(h('div.princ', null, h('div.c', null, 'Principal', h('b', { textContent: p.valor })), p.principais.length === 1 ? h('div.fixo', { textContent: p.principal }) : lista(p.principais, () => V.set.pecas[k].principal, v => muda('principal', { v }), p.nome + ': Principal')));
-    const r = h('span'); ligar(() => { const x = V.set.pecas[k]; r.textContent = x.livresTexto; r.style.color = x.livres < 0 ? '#B03A2E' : x.livres > 0 ? '#3E7A3A' : '#6A6055'; }); c.push(h('div.lp', null, 'Pontos:', entrada('artTotal.' + k, p.nome + ': Pontos'), r), h('div.dica.rot.some', { textContent: 'Secundários', style: 'margin:0' }));
-    p.secundarios.forEach((s, i) => { const n = p.nome + ': Secundário ' + (i + 1), le = () => V.set.pecas[k].secundarios[i], seta = (t, d, a) => bt(t, () => muda('ponto', { i, d }), { nome: a + ' ' + n }), sobe = seta('▲', 1, 'Subir'), desce = seta('▼', -1, 'Descer'), v = h('span'), cada = h('small'); ligar(() => { const x = le(); sobe.disabled = !x.sobe; desce.disabled = !x.desce; v.textContent = x.valor; cada.textContent = x.cada; });
+    const r = h('span'); ligar(() => { const x = V.set.pecas[k]; escreve(r, x.livresTexto); r.style.color = x.livres < 0 ? '#B03A2E' : x.livres > 0 ? '#3E7A3A' : '#6A6055'; }); c.push(h('div.lp', null, 'Pontos:', entrada('artTotal.' + k, p.nome + ': Pontos'), r), h('div.dica.rot.some', { textContent: 'Secundários', style: 'margin:0' }));
+    p.secundarios.forEach((s, i) => { const n = p.nome + ': Secundário ' + (i + 1), le = () => V.set.pecas[k].secundarios[i], seta = (t, d, a) => bt(t, () => muda('ponto', { i, d }), { nome: a + ' ' + n }), sobe = seta('▲', 1, 'Subir'), desce = seta('▼', -1, 'Descer'), v = h('span'), cada = h('small'); ligar(() => { const x = le(); sobe.disabled = !x.sobe; desce.disabled = !x.desce; escreve(v, x.valor); escreve(cada, x.cada); });
       c.push(h('div.sec', null, lista([['', 'Escolher'], ...s.opcoes], () => le().nome, x => muda('secundario', { i, v: x }), n), h('div.b', null, sobe, desce, texto('b', () => le().pontos, { title: 'Pontos colocados' }), h('span.v', null, cada, v)))); });
   }
   const e = cartao(p.nome, ...c); e.classList.add('peca'); return e;
 }
 // faz a aba Set caber sem rolagem: se a imagem ficaria pequena, junta o Total numa linha e, se ainda faltar, diminui tudo um pouco
+let cabendo = false; const caberLogo = () => { if (cabendo) return; cabendo = true; queueMicrotask(() => { cabendo = false; if (pagina === 'Set') caberSet(); }); };
 function caberSet() {
-  const s = $('set'); if (!s) return; s.style.zoom = 1; s.classList.remove('junto'); s.style.removeProperty('--img'); if (innerWidth <= 1020) return; const cabe = $('corpo').clientHeight - 20;
+  const s = $('set'); if (!s) return; const larga = innerWidth > 1020, k = larga ? [innerWidth, $('corpo').clientWidth, $('corpo').clientHeight, V.set.total.length >> 5, ...V.set.pecas.map(p => p.estrelas + p.antigos)].join('|') : ''; if (s.dataset.k === k) return; s.dataset.k = k;
+  s.style.zoom = 1; s.classList.remove('junto'); s.style.removeProperty('--img'); if (!larga) return; const cabe = $('corpo').clientHeight - 20;
   const mede = (e, junto) => { s.classList.toggle('junto', junto); s.style.zoom = e; s.style.setProperty('--img', '56px'); return 56 + (cabe - s.getBoundingClientRect().height) / e; }; let alt = mede(1, false); if (alt < 185) for (let e = 1; ; e -= .04) { alt = mede(e, true); if (alt >= (e > .9 ? 185 : 150) || e <= .72) break; } s.style.setProperty('--img', Math.floor(Math.max(56, Math.min(220, alt))) + 'px');
 }
 function pgNivel() {
-  const g = h('i.ceu'), gt = h('b'); ligar(() => { g.style.width = 100 * V.nivel.barra + '%'; gt.textContent = V.nivel.barraTexto; }); const e = h('input.n', { type: 'text', inputMode: 'numeric', nome: 'XP ganho', autocomplete: 'off', style: 'width:100px' }), add = s => { const n = /^\s*\d{1,8}\s*$/.test(e.value) ? +e.value : 0, ok = n > 0 && n <= 10000000; e.classList.toggle('ruim', !ok); if (ok) { e.value = ''; agir('xp', { n: s * n }); } };
-  const tab = h('div.tab', null, h('div.cab', null, ['Nível', 'XP total', 'Para subir', 'Pontos'].map(t => h('span', { textContent: t }))), V.nivel.linhas.map((x, i) => { const sobe = h('span.sobe'), l = h('div', null, h('span.selo', { textContent: x.nivel }), x.primeiro ? h('span', { textContent: '0' }) : entrada('nivelXp.' + x.i, 'XP do nível ' + x.nivel), sobe, entrada('nivelPontos.' + x.i, 'Pontos do nível ' + x.nivel)); ligar(() => { const y = V.nivel.linhas[i]; l.className = (y.atual ? 'atual ' : '') + (y.passou ? 'passou' : ''); l.title = y.atual ? 'Nível atual de ' + V.cab.nome : ''; sobe.textContent = y.sobe; sobe.classList.toggle('ruim', y.ruim); }); return l; })), ini = entrada('pontosIniciais', 'Pontos iniciais'); ini.style.width = '90px';
+  const g = h('i.ceu'), gt = h('b'); ligar(() => { g.style.width = 100 * V.nivel.barra + '%'; escreve(gt, V.nivel.barraTexto); }); const e = h('input.n', { type: 'text', inputMode: 'numeric', nome: 'XP ganho', autocomplete: 'off', style: 'width:100px' }), add = s => { const n = /^\s*\d{1,8}\s*$/.test(e.value) ? +e.value : 0, ok = n > 0 && n <= 10000000; e.classList.toggle('ruim', !ok); if (ok) { e.value = ''; agir('xp', { n: s * n }); } };
+  const tab = h('div.tab', null, h('div.cab', null, ['Nível', 'XP total', 'Para subir', 'Pontos'].map(t => h('span', { textContent: t }))), V.nivel.linhas.map((x, i) => { const sobe = h('span.sobe'), l = h('div', null, h('span.selo', { textContent: x.nivel }), x.primeiro ? h('span', { textContent: '0' }) : entrada('nivelXp.' + x.i, 'XP do nível ' + x.nivel), sobe, entrada('nivelPontos.' + x.i, 'Pontos do nível ' + x.nivel)); ligar(() => { const y = V.nivel.linhas[i]; l.className = (y.atual ? 'atual ' : '') + (y.passou ? 'passou' : ''); l.title = y.atual ? 'Nível atual de ' + V.cab.nome : ''; escreve(sobe, y.sobe); sobe.classList.toggle('ruim', y.ruim); }); return l; })), ini = entrada('pontosIniciais', 'Pontos iniciais'); ini.style.width = '90px';
   return h('div.cols.niv', null, cartao('Progresso', texto('div.grande', () => V.nivel.titulo), texto('div', () => V.nivel.pontos), h('div.barra.alta', { style: 'margin:10px 0 12px' }, g, gt), h('div.fila', null, e, bt('Ganhar XP', () => add(1)), bt('Remover XP', () => add(-1)))),
     cartao('Tabela de níveis', dica('Valores provisórios. Troque pelos do seu sistema. A tabela vale para todos os personagens.'), h('div', { style: 'height:8px' }), campo('Pontos iniciais:', ini), dica('Somam aos 5 com que cada atributo começa.'), texto('div.rot', () => V.nivel.erro, { style: 'color:#B03024;margin:8px 0 4px' }), tab, h('div.fila', { style: 'margin-top:10px' }, bt('Adicionar nível', () => agir('nivelMais')), bt('Remover último', () => agir('nivelMenos')))));
 }
@@ -243,8 +267,8 @@ function pgRegras() {
 
 // ---- abrir
 (async () => {
-  try { Dados.corpos(await chamar('corpos', {})); const o = await chamar('estado', {}); V = o.v; moldura(); montar(); janela('pronta'); if (o.x.avisos.length) perguntar(o.x.avisos.join('\n'), ['Fechar']); if (nativo) procurarAtualizacao(false); }
+  try { const [corpos, o] = await Promise.all([chamar('corpos', {}), chamar('estado', {})]); Dados.corpos(corpos); V = o.v; moldura(); montar(); janela('pronta'); adiantar(); folga(() => Object.values(CENA).forEach(cena)); if (o.x.avisos.length) perguntar(o.x.avisos.join('\n'), ['Fechar']); if (nativo) procurarAtualizacao(false); }
   catch (e) { document.body.replaceChildren(h('div.janelinha', null, h('div', { textContent: 'Não consegui abrir o programa.\n' + e }))); throw e; }
-  addEventListener('resize', medir); addEventListener('pointerdown', () => Dados.preparar(() => chamar('sons', {})), true);
+  addEventListener('resize', medirLogo); addEventListener('pointerdown', () => Dados.preparar(() => chamar('sons', {})), true);
   addEventListener("popstate", e => { if ($("tudo").classList.contains("aberto") && pagina !== (e.state && e.state.p || "Ficha")) { gaveta(false); history.pushState({ p: pagina }, ""); return; } gaveta(false); ir(e.state && e.state.p || 'Ficha', true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (document.activeElement) document.activeElement.blur(); terminar(); api('pausa'); } });
 })();

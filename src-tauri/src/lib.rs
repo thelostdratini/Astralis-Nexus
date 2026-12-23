@@ -73,7 +73,7 @@ pub fn abrir() {
             let w = w.build()?; #[cfg(mobile)] let _ = &w;
             #[cfg(desktop)]
             { let w = w.clone(); std::thread::spawn(move || { std::thread::sleep(Duration::from_secs(5)); mostrar(&w); }); }
-            let h = app.handle().clone(); std::thread::spawn(move || loop { std::thread::sleep(Duration::from_millis(250)); trancar(&h.state::<Estado>().0).salvar_se_mudou(); });
+            let h = app.handle().clone(); std::thread::spawn(move || loop { std::thread::sleep(Duration::from_millis(250)); Mesa::salvar_se_mudou(&h.state::<Estado>().0); });
             #[cfg(windows)]
             std::thread::spawn(nucleo::atualizacao::limpar);
             Ok(())

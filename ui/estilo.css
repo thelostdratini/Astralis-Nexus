@@ -2,7 +2,7 @@
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
 html,body { height:100%; margin:0; overflow:hidden; background:var(--noite); color:var(--tinta); font:14px/1.35 "Segoe UI",Roboto,"Noto Sans",system-ui,sans-serif; -webkit-text-size-adjust:100% }
 [hidden] { display:none !important }
-#fundo,#veu { position:fixed; inset:0; background-size:cover; background-position:center } #veu { background:#1C233859 }
+#fundo { position:fixed; inset:0; background-size:cover; background-position:center }
 #tudo { position:relative; display:flex; height:100% } #meio { flex:1; min-width:0; display:flex; flex-direction:column }
 #corpo { flex:1; min-height:0; overflow:auto; padding:16px 18px 4px; overscroll-behavior:contain }
 
@@ -23,13 +23,13 @@ html,body { height:100%; margin:0; overflow:hidden; background:var(--noite); col
 #topo .visao { width:54px; height:54px; object-fit:contain; flex:none } #topo .hamb { display:none }
 #topo .janela { display:flex; margin-right:-8px } #topo .janela button { background:none; border:0; font:11px "Segoe MDL2 Assets"; padding:9px 11px }
 .barra { position:relative; height:22px; border-radius:13px; background:#0006; border:1px solid var(--ouro); overflow:hidden } .barra.alta { height:26px }
-.barra i { position:absolute; left:0; top:0; bottom:0; border-radius:13px } .barra b { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; font-size:13px; font-weight:600; text-shadow:0 0 3px #000,0 0 3px #000 }
+.barra i { position:absolute; inset:0; border-radius:13px } .barra .ceu { right:auto } .barra b { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; font-size:13px; font-weight:600; text-shadow:0 0 3px #000,0 0 3px #000 }
 .barra .dif { justify-content:flex-end; padding-right:14px; font-size:14px; opacity:0 }
 .verde { background:linear-gradient(#A8D98A,#6FA653) } .ouro { background:linear-gradient(#F7D98C,#CF9A3C) } .ceu { background:linear-gradient(#8FC7F2,#4A7FC0) }
 
 /* peças comuns */
 button { font:600 14px/1.35 inherit; font-family:inherit; color:var(--claro); background:var(--azul); border:1px solid var(--ouro); border-radius:6px; padding:6px 12px; cursor:pointer; touch-action:manipulation }
-button:hover:not(:disabled) { border-color:#FFF1C4; filter:brightness(1.1) } button:active:not(:disabled) { filter:brightness(.92) } button:disabled { opacity:.45; cursor:default } button:focus-visible,select:focus-visible { outline:2px solid #FFF1C4; outline-offset:1px }
+@media (hover:hover) { button:hover:not(:disabled) { border-color:#FFF1C4; filter:brightness(1.1) } } button:active:not(:disabled) { filter:brightness(.92) } button:disabled { opacity:.45; cursor:default } button:focus-visible,select:focus-visible { outline:2px solid #FFF1C4; outline-offset:1px }
 input[type=text],textarea,select { font:inherit; color:var(--tinta); background-color:var(--creme); border:1px solid var(--linha); border-radius:0; padding:4px 7px; min-height:30px; width:100%; min-width:0 } input.n { text-align:center }
 input:focus,textarea:focus { outline:2px solid #2F3A5A66 } input.ruim { border-color:#C0392B; box-shadow:0 0 0 1px #C0392B } textarea { resize:none; display:block }
 select { appearance:none; -webkit-appearance:none; padding-right:26px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23A88B57'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 9px center; cursor:pointer; text-overflow:ellipsis }
@@ -59,7 +59,7 @@ input[type=checkbox] { width:15px; height:15px; margin:0; accent-color:var(--azu
 @container (min-width:440px) { .ajuste { grid-template-columns:repeat(4,1fr) } }
 .reg { border-bottom:1px solid #A88B5766; padding:5px 0 } .reg b { font-weight:600 } .reg div { font-size:13px; color:#5A5550; overflow-wrap:anywhere }
 .mesa .linha { display:flex; flex-wrap:wrap; gap:0 12px; margin:2px 0 6px } .mesa.rolando { cursor:pointer } .mesa .quebra { flex-basis:100%; height:0 } .grupo>span { font-size:12.5px; font-weight:600; color:var(--suave) } .grupo>div { display:flex; flex-wrap:wrap; align-items:center }
-.dado { position:relative; width:calc(74px*var(--t,1)); height:calc(80px*var(--t,1)) } .dado canvas { position:absolute; left:calc(-13px*var(--t,1)); top:calc(-12px*var(--t,1)); width:calc(100px*var(--t,1)); height:calc(100px*var(--t,1)); will-change:transform; pointer-events:none; z-index:2 } .dado u { position:absolute; left:50%; bottom:0; width:calc(62px*var(--t,1)); height:calc(15px*var(--t,1)); margin-left:calc(-31px*var(--t,1)); background:radial-gradient(closest-side,#14142396,#14142300) } .escondido { visibility:hidden }
+.dado { position:relative; width:calc(74px*var(--t,1)); height:calc(80px*var(--t,1)) } .dado canvas { position:absolute; left:calc(-13px*var(--t,1)); top:calc(-12px*var(--t,1)); width:calc(100px*var(--t,1)); height:calc(100px*var(--t,1)); pointer-events:none; z-index:2 } .dado u { position:absolute; left:50%; bottom:0; width:calc(62px*var(--t,1)); height:calc(15px*var(--t,1)); margin-left:calc(-31px*var(--t,1)); background:radial-gradient(closest-side,#14142396,#14142300) } .escondido { visibility:hidden }
 .total { font-size:22px; font-weight:600; color:var(--azul) }
 
 /* habilidades, memosprite, set, nível */

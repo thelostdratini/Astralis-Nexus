@@ -115,7 +115,9 @@ impl Loja {
         let tmp = com(".tmp"); { use io::Write; let mut f = fs::File::create(&tmp)?; f.write_all(x.as_bytes())?; f.sync_all()?; }
         if arq.exists() { fs::copy(arq, com(".bak"))?; } fs::rename(&tmp, arq)
     }
-    pub fn salvar(&self, p: &Personagem, c: &Config) -> io::Result<()> { Self::gravar(&self.arq(&p.id), &p.para_xml())?; Self::gravar(&self.config(), &c.para_xml()) }
+    /// o que precisa ir para o disco, já pronto, para gravar sem segurar o programa
+    pub fn preparar(&self, p: &Personagem, c: &Config) -> [(PathBuf, String); 2] { [(self.arq(&p.id), p.para_xml()), (self.config(), c.para_xml())] }
+    pub fn gravar_tudo(l: &[(PathBuf, String)]) -> io::Result<()> { l.iter().try_for_each(|(a, x)| Self::gravar(a, x)) }
     /// configurações, fichas e avisos do que não pôde ser lido (nada é apagado)
     pub fn abrir(&self) -> (Config, Vec<Personagem>, Vec<String>) {
         let mut avisos = Vec::new(); let ac = self.config();
