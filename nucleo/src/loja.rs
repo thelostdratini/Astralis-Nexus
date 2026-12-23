@@ -1,0 +1,138 @@
+//! Fichas e configurações no disco, no mesmo formato XML da versão antiga: as fichas de antes abrem aqui, e as daqui abrem lá.
+use crate::calc;
+use rand::Rng;
+use std::fmt::Write as _;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Artefato { pub estrelas: i32, pub total: i32, pub principal: String, pub secundarios: [String; 5], pub pontos: [i32; 5] }
+impl Default for Artefato { fn default() -> Self { Artefato { estrelas: 0, total: -1, principal: String::new(), secundarios: Default::default(), pontos: [0; 5] } } }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Personagem {
+    pub id: String, pub nome: String, pub titulo: String, pub arma: String, pub visao: String, pub classe: String, pub sexo: String, pub idade: String, pub altura: String, pub rank: String, pub dados: String, pub anotacoes: String, pub arma_descricao: String, pub status_dano: String,
+    pub atributos: [i32; 6], pub set: [f64; 45], pub atri: f64, pub xp: i32,
+    pub vida_perdida: i32, pub energia_gasta: i32, pub memo_vida_perdida: i32, pub memo_nome: String, pub memo_dados: String, pub memo_ataca: bool,
+    pub retrato: String, pub arma_imagem: String, pub memo_imagem: String, pub set_imagens: [String; 5], pub artefatos: [Artefato; 5],
+    pub alvo_elemento: String, pub desvio_base: bool, pub alvo_desvio: f64,
+    pub bonus_precisao: f64, pub bonus_critico: f64, pub bonus_dano: f64, pub bonus_ataque: f64, pub bonus_maestria: f64, pub bonus_defesa: f64, pub bonus_desvio: f64, pub bonus_dano_critico: f64, pub alvo_vida: i32,
+}
+impl Default for Personagem {
+    fn default() -> Self {
+        Personagem { id: novo_id(), nome: String::new(), titulo: String::new(), arma: String::new(), visao: String::new(), classe: String::new(), sexo: "Masculino".into(), idade: String::new(), altura: String::new(), rank: "E".into(), dados: "1d6".into(), anotacoes: String::new(), arma_descricao: String::new(), status_dano: String::new(),
+            atributos: [5; 6], set: [0.0; 45], atri: 0.0, xp: 0, vida_perdida: 0, energia_gasta: 0, memo_vida_perdida: 0, memo_nome: String::new(), memo_dados: "2d6".into(), memo_ataca: true,
+            retrato: String::new(), arma_imagem: String::new(), memo_imagem: String::new(), set_imagens: Default::default(), artefatos: Default::default(), alvo_elemento: String::new(), desvio_base: false, alvo_desvio: 0.05,
+            bonus_precisao: 0.0, bonus_critico: 0.0, bonus_dano: 0.0, bonus_ataque: 0.0, bonus_maestria: 0.0, bonus_defesa: 0.0, bonus_desvio: 0.0, bonus_dano_critico: 0.0, alvo_vida: 0 }
+    }
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NivelXp { pub nivel: i32, pub xp: i32, pub pontos: i32 }
+#[derive(Clone, Debug, PartialEq)]
+pub struct Config { pub som: bool, pub bordas: String, pub pontos_iniciais: i32, pub niveis: Vec<NivelXp>, pub regras: Option<String>, pub ultimo_id: String }
+impl Default for Config { fn default() -> Self { Config { som: true, bordas: String::new(), pontos_iniciais: 40, niveis: Vec::new(), regras: None, ultimo_id: String::new() } } }
+
+pub fn novo_id() -> String { format!("{:032x}", rand::thread_rng().gen::<u128>()) }
+
+// ---- XML
+type No<'a, 'b> = roxmltree::Node<'a, 'b>;
+fn filho<'a, 'b>(n: No<'a, 'b>, nome: &str) -> Option<No<'a, 'b>> { n.children().find(|c| c.is_element() && c.tag_name().name() == nome) }
+fn txt(n: No) -> String { n.children().filter(|c| c.is_text()).map(|c| c.text().unwrap_or("")).collect() }
+fn s(n: No, nome: &str, v: &mut String) { if let Some(c) = filho(n, nome) { *v = txt(c); } }
+fn num<T: std::str::FromStr>(n: No, nome: &str, v: &mut T) -> Result<(), String> { if let Some(c) = filho(n, nome) { let t = txt(c); *v = t.trim().parse().map_err(|_| format!("O campo {nome} tem um valor inválido: {t}"))?; } Ok(()) }
+fn itens(n: No, nome: &str) -> Option<Vec<String>> { filho(n, nome).map(|c| c.children().filter(|x| x.is_element()).map(txt).collect()) }
+fn vetor<T: std::str::FromStr, const N: usize>(n: No, nome: &str, v: &mut [T; N]) -> Result<(), String> { if let Some(l) = itens(n, nome) { for (d, t) in v.iter_mut().zip(l) { *d = t.trim().parse().map_err(|_| format!("O campo {nome} tem um valor inválido: {t}"))?; } } Ok(()) }
+fn textos<const N: usize>(n: No, nome: &str, v: &mut [String; N]) { if let Some(l) = itens(n, nome) { for (d, t) in v.iter_mut().zip(l) { *d = t; } } }
+
+fn escapar(t: &str) -> String {
+    let mut r = String::with_capacity(t.len());
+    for c in t.chars() { match c { '&' => r += "&amp;", '<' => r += "&lt;", '>' => r += "&gt;", '\r' => r += "&#xD;", '\n' | '\t' => r.push(c), c if (c as u32) < 32 || c == '\u{FFFE}' || c == '\u{FFFF}' => {} c => r.push(c) } }
+    r
+}
+struct Escrita(String);
+impl Escrita {
+    fn nova(raiz: &str) -> Self { Escrita(format!("<?xml version=\"1.0\"?>\r\n<{raiz} xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n")) }
+    fn t(&mut self, n: &str, v: &str) { if v.is_empty() { let _ = write!(self.0, "  <{n} />\r\n"); } else { let _ = write!(self.0, "  <{n}>{}</{n}>\r\n", escapar(v)); } }
+    /// imagens: vazio quer dizer "não tem"
+    fn op(&mut self, n: &str, v: &str) { if !v.is_empty() { self.t(n, v); } }
+    fn v(&mut self, n: &str, v: impl std::fmt::Display) { let _ = write!(self.0, "  <{n}>{v}</{n}>\r\n"); }
+    fn abre(&mut self, n: &str) { let _ = write!(self.0, "  <{n}>\r\n"); }
+    fn fecha(&mut self, n: &str) { let _ = write!(self.0, "  </{n}>\r\n"); }
+    fn lista<T: std::fmt::Display>(&mut self, n: &str, tipo: &str, l: &[T]) { self.abre(n); for x in l { self.v(tipo, x); } self.fecha(n); }
+}
+
+impl Personagem {
+    pub fn de_xml(x: &str) -> Result<Personagem, String> {
+        let d = roxmltree::Document::parse(x.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?; let n = d.root_element();
+        if n.tag_name().name() != "Personagem" { return Err("Este arquivo não é uma ficha.".into()); }
+        let mut p = Personagem::default();
+        s(n, "Id", &mut p.id); s(n, "Nome", &mut p.nome); s(n, "Titulo", &mut p.titulo); s(n, "Arma", &mut p.arma); s(n, "Visao", &mut p.visao); s(n, "Classe", &mut p.classe); s(n, "Sexo", &mut p.sexo); s(n, "Idade", &mut p.idade); s(n, "Altura", &mut p.altura); s(n, "Rank", &mut p.rank); s(n, "Dados", &mut p.dados); s(n, "Anotacoes", &mut p.anotacoes); s(n, "ArmaDescricao", &mut p.arma_descricao); s(n, "StatusDano", &mut p.status_dano);
+        vetor(n, "Atributos", &mut p.atributos)?; vetor(n, "Set", &mut p.set)?; num(n, "Atri", &mut p.atri)?; num(n, "Xp", &mut p.xp)?;
+        num(n, "VidaPerdida", &mut p.vida_perdida)?; num(n, "EnergiaGasta", &mut p.energia_gasta)?; num(n, "MemoVidaPerdida", &mut p.memo_vida_perdida)?; s(n, "MemoNome", &mut p.memo_nome); s(n, "MemoDados", &mut p.memo_dados); num(n, "MemoAtaca", &mut p.memo_ataca)?;
+        s(n, "Retrato", &mut p.retrato); s(n, "ArmaImagem", &mut p.arma_imagem); s(n, "MemoImagem", &mut p.memo_imagem); textos(n, "SetImagens", &mut p.set_imagens);
+        if let Some(l) = filho(n, "Artefatos") { for (a, x) in p.artefatos.iter_mut().zip(l.children().filter(|c| c.is_element())) { num(x, "Estrelas", &mut a.estrelas)?; num(x, "Total", &mut a.total)?; s(x, "Principal", &mut a.principal); textos(x, "Secundarios", &mut a.secundarios); vetor(x, "Pontos", &mut a.pontos)?; } }
+        s(n, "AlvoElemento", &mut p.alvo_elemento); num(n, "DesvioBase", &mut p.desvio_base)?; num(n, "AlvoDesvio", &mut p.alvo_desvio)?;
+        num(n, "BonusPrecisao", &mut p.bonus_precisao)?; num(n, "BonusCritico", &mut p.bonus_critico)?; num(n, "BonusDano", &mut p.bonus_dano)?; num(n, "BonusAtaque", &mut p.bonus_ataque)?; num(n, "BonusMaestria", &mut p.bonus_maestria)?; num(n, "BonusDefesa", &mut p.bonus_defesa)?; num(n, "BonusDesvio", &mut p.bonus_desvio)?; num(n, "BonusDanoCritico", &mut p.bonus_dano_critico)?; num(n, "AlvoVida", &mut p.alvo_vida)?;
+        Ok(p)
+    }
+    pub fn para_xml(&self) -> String {
+        let mut e = Escrita::nova("Personagem");
+        for (n, v) in [("Id", &self.id), ("Nome", &self.nome), ("Titulo", &self.titulo), ("Arma", &self.arma), ("Visao", &self.visao), ("Classe", &self.classe), ("Sexo", &self.sexo), ("Idade", &self.idade), ("Altura", &self.altura), ("Rank", &self.rank), ("Dados", &self.dados), ("Anotacoes", &self.anotacoes), ("ArmaDescricao", &self.arma_descricao), ("StatusDano", &self.status_dano)] { e.t(n, v); }
+        e.lista("Atributos", "int", &self.atributos); e.lista("Set", "double", &self.set); e.v("Atri", self.atri); e.v("Xp", self.xp);
+        e.v("VidaPerdida", self.vida_perdida); e.v("EnergiaGasta", self.energia_gasta); e.v("MemoVidaPerdida", self.memo_vida_perdida); e.t("MemoNome", &self.memo_nome); e.t("MemoDados", &self.memo_dados); e.v("MemoAtaca", self.memo_ataca);
+        e.op("Retrato", &self.retrato); e.op("ArmaImagem", &self.arma_imagem); e.op("MemoImagem", &self.memo_imagem);
+        e.abre("SetImagens"); for i in &self.set_imagens { if i.is_empty() { e.0 += "    <string xsi:nil=\"true\" />\r\n"; } else { e.t("string", i); } } e.fecha("SetImagens");
+        e.abre("Artefatos"); for a in &self.artefatos { e.abre("Artefato"); e.v("Estrelas", a.estrelas); e.v("Total", a.total); e.t("Principal", &a.principal); e.abre("Secundarios"); for x in &a.secundarios { e.t("string", x); } e.fecha("Secundarios"); e.lista("Pontos", "int", &a.pontos); e.fecha("Artefato"); } e.fecha("Artefatos");
+        e.t("AlvoElemento", &self.alvo_elemento); e.v("DesvioBase", self.desvio_base);
+        for (n, v) in [("AlvoDesvio", self.alvo_desvio), ("BonusPrecisao", self.bonus_precisao), ("BonusCritico", self.bonus_critico), ("BonusDano", self.bonus_dano), ("BonusAtaque", self.bonus_ataque), ("BonusMaestria", self.bonus_maestria), ("BonusDefesa", self.bonus_defesa), ("BonusDesvio", self.bonus_desvio), ("BonusDanoCritico", self.bonus_dano_critico)] { e.v(n, v); }
+        e.v("AlvoVida", self.alvo_vida); e.0 + "</Personagem>"
+    }
+}
+impl Config {
+    pub fn de_xml(x: &str) -> Result<Config, String> {
+        let d = roxmltree::Document::parse(x.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?; let n = d.root_element(); if n.tag_name().name() != "Config" { return Err("Configuração inválida.".into()); }
+        let mut c = Config::default(); num(n, "Som", &mut c.som)?; s(n, "Bordas", &mut c.bordas); num(n, "PontosIniciais", &mut c.pontos_iniciais)?; s(n, "UltimoId", &mut c.ultimo_id); c.regras = filho(n, "Regras").map(txt);
+        if let Some(l) = filho(n, "Niveis") { for x in l.children().filter(|c| c.is_element()) { let mut v = NivelXp::default(); num(x, "Nivel", &mut v.nivel)?; num(x, "Xp", &mut v.xp)?; num(x, "Pontos", &mut v.pontos)?; c.niveis.push(v); } }
+        Ok(c)
+    }
+    pub fn para_xml(&self) -> String {
+        let mut e = Escrita::nova("Config"); e.v("Som", self.som); e.t("Bordas", &self.bordas); e.v("PontosIniciais", self.pontos_iniciais);
+        e.abre("Niveis"); for n in &self.niveis { e.abre("NivelXp"); e.v("Nivel", n.nivel); e.v("Xp", n.xp); e.v("Pontos", n.pontos); e.fecha("NivelXp"); } e.fecha("Niveis");
+        if let Some(r) = &self.regras { e.t("Regras", r); } e.t("UltimoId", &self.ultimo_id); e.0 + "</Config>"
+    }
+}
+
+// ---- pasta dos dados
+pub struct Loja { pub pasta: PathBuf }
+impl Loja {
+    pub fn nova(pasta: &Path) -> io::Result<Loja> { for d in ["Personagens", "Imagens"] { fs::create_dir_all(pasta.join(d))?; } Ok(Loja { pasta: pasta.into() }) }
+    pub fn arq(&self, id: &str) -> PathBuf { self.pasta.join("Personagens").join(format!("{}.xml", nome_seguro(id))) }
+    fn config(&self) -> PathBuf { self.pasta.join("config.xml") }
+    /// grava ao lado e só depois troca, guardando a cópia anterior em .bak
+    fn gravar(arq: &Path, x: &str) -> io::Result<()> {
+        let com = |f: &str| { let mut n = arq.as_os_str().to_owned(); n.push(f); PathBuf::from(n) };
+        let tmp = com(".tmp"); { use io::Write; let mut f = fs::File::create(&tmp)?; f.write_all(x.as_bytes())?; f.sync_all()?; }
+        if arq.exists() { fs::copy(arq, com(".bak"))?; } fs::rename(&tmp, arq)
+    }
+    pub fn salvar(&self, p: &Personagem, c: &Config) -> io::Result<()> { Self::gravar(&self.arq(&p.id), &p.para_xml())?; Self::gravar(&self.config(), &c.para_xml()) }
+    /// configurações, fichas e avisos do que não pôde ser lido (nada é apagado)
+    pub fn abrir(&self) -> (Config, Vec<Personagem>, Vec<String>) {
+        let mut avisos = Vec::new(); let ac = self.config();
+        let mut cfg = match fs::read_to_string(&ac) { Ok(x) => Config::de_xml(&x).unwrap_or_else(|_| { let _ = fs::copy(&ac, self.pasta.join("config.xml.danificado")); avisos.push("As configurações não puderam ser lidas e voltaram ao padrão.".into()); Config::default() }), Err(_) => Config::default() };
+        if cfg.niveis.is_empty() { cfg.niveis = calc::tabela_padrao(); }
+        let mut arqs: Vec<PathBuf> = fs::read_dir(self.pasta.join("Personagens")).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("xml"))).collect()).unwrap_or_default(); arqs.sort();
+        let mut l: Vec<Personagem> = Vec::new();
+        for a in arqs { match fs::read_to_string(&a).map_err(|e| e.to_string()).and_then(|x| Personagem::de_xml(&x)) { Ok(p) => l.push(p), Err(_) => avisos.push(format!("Não consegui ler {}. O arquivo foi mantido na pasta.", a.file_name().unwrap_or_default().to_string_lossy())) } }
+        (cfg, l, avisos)
+    }
+    /// a ficha vai para a pasta Excluidos
+    pub fn excluir(&self, id: &str) -> io::Result<()> { let d = self.pasta.join("Excluidos"); fs::create_dir_all(&d)?; let de = self.arq(id); fs::rename(&de, d.join(de.file_name().unwrap_or_default())) }
+    pub fn guardar_imagem(&self, bytes: &[u8]) -> Result<String, String> {
+        let ext = match bytes { [0x89, b'P', b'N', b'G', ..] => "png", [0xFF, 0xD8, ..] => "jpg", [b'G', b'I', b'F', ..] => "gif", [b'B', b'M', ..] => "bmp", _ => return Err("Não consegui abrir essa imagem.".into()) };
+        let n = format!("{}.{ext}", novo_id()); fs::write(self.pasta.join("Imagens").join(&n), bytes).map_err(|e| format!("Não consegui guardar a imagem. {e}"))?; Ok(n)
+    }
+    pub fn imagem(&self, nome: &str) -> Option<Vec<u8>> { let n = nome_seguro(nome); if n.is_empty() { None } else { fs::read(self.pasta.join("Imagens").join(n)).ok() } }
+}
+/// só o nome do arquivo, sem pasta
+fn nome_seguro(n: &str) -> String { n.rsplit(['/', '\\', ':']).next().unwrap_or("").trim_matches('.').to_string() }

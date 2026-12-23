@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["nucleo", "src-tauri"]
+default-members = ["nucleo"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.dev.package.nucleo]
+opt-level = 2

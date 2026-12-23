@@ -1,19 +1,28 @@
 # Astralis-Nexus
 
-Ficha de RPG do sistema **Astralis Nexus** em um programa para Windows, com combate, artefatos e dados 3D.
+Ficha de RPG do sistema **Astralis Nexus** para Windows e Android, com combate, artefatos e dados 3D.
 
 ![Combate](imagens/combate.png)
 
 ## Como usar
 
+### Windows
+
 1. Baixe o [`AstralisNexus.exe`](https://github.com/thelostdratini/Astralis-Nexus/releases/latest/download/AstralisNexus.exe).
-2. Abra. Não precisa instalar nada no Windows 10 ou 11.
+2. Abra. No Windows 11 não precisa instalar nada. Se o Windows 10 avisar que falta o WebView2, instale o da Microsoft, que é gratuito.
 
 O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura digital.
+
+### Android
+
+1. No celular, abra a [última release](https://github.com/thelostdratini/Astralis-Nexus/releases/latest) e baixe o `AstralisNexus.apk`. Precisa de Android 8 ou mais novo.
+2. Toque no arquivo e permita a instalação quando o Android pedir. Ele avisa porque o app não vem da loja.
 
 ## Atualizar
 
 A partir da versão 1.1, o programa avisa ao abrir quando há versão nova. Clique em **Atualizar**: ele baixa, troca o arquivo e abre de novo. As fichas não mudam. Também dá para usar **Procurar atualização**, no fim do menu.
+
+No Android, o aviso abre a página para baixar o app novo. Instale por cima, sem desinstalar: as fichas continuam.
 
 Quem ainda tem a 1.1, 1.2 ou 1.3 precisa baixar a 1.4 à mão uma vez. Depois disso, volta a ser automático.
 
@@ -22,6 +31,8 @@ Para isso, o programa lê o arquivo `versao.txt` da última [release](https://gi
 ## Onde ficam as fichas
 
 As fichas são salvas sozinhas em `Documentos\Astralis Nexus`. Elas ficam só no seu computador.
+
+No Android, ficam dentro do aplicativo e são apagadas se ele for desinstalado. As fichas do celular e do computador são separadas.
 
 ## O que tem
 
@@ -39,19 +50,36 @@ As fichas são salvas sozinhas em `Documentos\Astralis Nexus`. Elas ficam só no
 
 ## Compilar
 
-Dê dois cliques em `compilar.bat`. Ele usa o compilador do .NET Framework que já vem no Windows.
+Precisa do [Rust](https://rustup.rs).
 
-O executável não fica no repositório. O GitHub compila e testa cada envio. Para lançar uma versão:
+```
+cargo test -p nucleo
+cargo build --release -p astralis
+```
 
-1. Mude o `AssemblyVersion` em `src/App.cs`.
+Para ver as telas no navegador: `cargo run -p nucleo --example servidor -- pasta-de-teste 8771`. No fim, escreva `celular` para a versão de celular.
+
+Para o Android, com o Android SDK, o NDK e o Java 17, dentro de `src-tauri`:
+
+```
+cargo tauri android build --apk --target aarch64 armv7
+```
+
+Sem a chave do projeto (`ASTRALIS_CHAVE` e `ASTRALIS_SENHA`), o app sai com a assinatura de teste e não atualiza por cima do publicado.
+
+O executável e o app não ficam no repositório. Para lançar uma versão:
+
+1. Mude a `version` em `nucleo/Cargo.toml` e `src-tauri/Cargo.toml`, e também a `version` e o `versionCode` em `src-tauri/tauri.conf.json`.
 2. Escreva a seção da versão em `NOVIDADES.md`.
-3. Envie uma tag com o mesmo número, como `v1.4`. O GitHub cria a release com o `AstralisNexus.exe`.
+3. Envie uma tag com o mesmo número, como `v2.0`. O GitHub testa, compila e cria a release com o `AstralisNexus.exe`.
+4. Anexe à release o `AstralisNexus.apk` assinado.
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/` | código: regras (`Nucleo.cs`), telas (`App.cs`), dados 3D (`Dados3D.cs`), som (`Som.cs`) e atualização (`Atualizacao.cs`) |
-| `res/` | cenários, ícones, visual e regras do sistema |
-| `testes/` | testes das regras e do som |
+| `nucleo/` | regras, contas, dados, som, fichas e atualização |
+| `ui/` | telas, cenários e ícones |
+| `src-tauri/` | janela do Windows e app de Android |
+| `testes/` | testes das telas |
 
 ## Licença
 

@@ -12,3 +12,11 @@ fotos/
 *.exe
 release/
 casos.tsv
+
+# compilação e assinatura
+target/
+*.apk
+*.jks
+*.keystore
+senha.txt
+src-tauri/gen/schemas/

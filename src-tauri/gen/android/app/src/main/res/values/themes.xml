@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.astralis" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#1C2338</item>
+        <item name="android:colorBackground">#1C2338</item>
+    </style>
+</resources>

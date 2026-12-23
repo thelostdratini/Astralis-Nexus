@@ -2,6 +2,14 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.0
+
+- Novo por dentro: o Astralis Nexus foi refeito em Rust. As telas, os nomes e as suas fichas continuam os mesmos.
+- Agora também no Android 8 ou mais novo, com o AstralisNexus.apk. As fichas do celular e do computador são separadas.
+- Acerto corrigido: a chance é 5% de base + a sua Precisão. O alvo rola o Desvio num d100 e, se desviar, o Desvio dele sai da sua chance. O Desvio base também é 5%.
+- O resultado do ataque termina com uma faixa em destaque: quanto sobrou no acerto ou faltou no erro.
+- Acerto, crítico e Precisão aparecem em números inteiros, nos dados e nos textos. As contas continuam exatas.
+
 ## 1.7
 
 - Visão e Idade trocaram de lugar na aba Personagem.

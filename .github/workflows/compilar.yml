@@ -1,7 +1,8 @@
 name: Compilar
 
-# Todo envio para a main e todo pull request: compila e testa.
+# Todo envio para a main e todo pull request: testa e compila o programa de Windows.
 # Tag vX.Y: além disso, cria a release com o AstralisNexus.exe.
+# O app de Android é assinado fora daqui, com a chave do projeto, e anexado à release.
 on:
   push:
     branches: [main]
@@ -14,31 +15,22 @@ permissions:
 jobs:
   compilar:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
-      - name: Compilar
-        shell: cmd
-        run: call compilar.bat
-
       - name: Testar
-        shell: pwsh
-        run: |
-          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $csc -nologo -codepage:65001 -r:System.IO.Compression.dll -r:System.Xml.Linq.dll -out:testes.exe src\Nucleo.cs testes\Testes.cs
-          if ($LASTEXITCODE) { exit 1 }
-          & $csc -nologo -codepage:65001 -out:testesom.exe src\Som.cs testes\TesteSom.cs
-          if ($LASTEXITCODE) { exit 1 }
-          .\testes.exe
-          if ($LASTEXITCODE) { exit 1 }
-          .\testesom.exe 1000
-          if ($LASTEXITCODE) { exit 1 }
+        run: cargo test --locked -p nucleo
+
+      - name: Compilar
+        run: cargo build --locked --release -p astralis
 
       - name: Preparar os arquivos da release
         shell: pwsh
         run: |
-          $v = [Reflection.AssemblyName]::GetAssemblyName("$PWD\AstralisNexus.exe").Version.ToString(2)
+          $c = "nucleo", "src-tauri" | ForEach-Object { [regex]::Match((Get-Content "$_/Cargo.toml" -Raw), '(?m)^version = "(\d+\.\d+)(\.0)?"').Groups[1].Value }
+          $v = $c[0]
+          if (-not $v -or $c[1] -ne $v) { throw "As versões de nucleo e src-tauri não combinam: $c" }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "A tag $env:GITHUB_REF_NAME não combina com a versão $v do programa." }
           $dentro = $false
           $itens = @(foreach ($l in Get-Content NOVIDADES.md) {
@@ -46,9 +38,9 @@ jobs:
           })
           if (-not $itens) { throw "Falta a seção '## $v' em NOVIDADES.md." }
           $resumo = ($itens | ForEach-Object { $_ -replace '^- ', '' }) -join ' '
-          $sha = (Get-FileHash AstralisNexus.exe -Algorithm SHA256).Hash.ToLower()
           New-Item -ItemType Directory release | Out-Null
-          Copy-Item AstralisNexus.exe release
+          Copy-Item target/release/AstralisNexus.exe release
+          $sha = (Get-FileHash release/AstralisNexus.exe -Algorithm SHA256).Hash.ToLower()
           # o programa instalado lê este arquivo para saber se há versão nova
           "versao=$v`nsha256=$sha`nnovidades=$resumo`n" | Set-Content release/versao.txt -NoNewline -Encoding utf8NoBOM
           $itens | Set-Content release/notas.md -Encoding utf8NoBOM
