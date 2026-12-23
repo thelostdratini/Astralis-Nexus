@@ -2,6 +2,15 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.4
+
+- Aba nova Habilidades personalizadas: crie as habilidades únicas do personagem, com nome e descrição.
+- Aba nova Inventário: itens com nome, quantidade e descrição.
+- Queimadura, Explosão Ígnea, Erupção, Eletricamente Carregado e Parasita Dimensional agora causam o dano dos turnos seguintes. Use Passar o turno, na aba Combate.
+- A reação do Memosprite usa a Maestria Elemental do usuário, e o efeito secundário entra só uma vez por rodada.
+- Combate: Dados avulsos fica acima de Bônus temporários, os dois minimizam e expandem, e os bônus se ajustam à largura.
+- Remover XP nunca passa de 0 nem faz voltar de nível.
+
 ## 2.3
 
 - Tudo mais fluido, no computador e no celular: ataque e dados 3D, aba Set, troca de abas, barras de Vida e Energia e digitação.

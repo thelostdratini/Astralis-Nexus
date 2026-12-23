@@ -44,9 +44,11 @@ fn nivel(m: &Mesa) -> Value {
 
 pub fn montar(m: &Mesa) -> Value {
     let (p, s, r) = (m.p(), &m.s, &m.r); let esc = m.escala(); let pts = m.pontos(); let usados: i32 = p.atributos.iter().map(|a| a - 5).sum();
-    let mut nomes: Vec<String> = ["atri", "alvoDesvio", "alvoVida", "bonusAtaque", "bonusPrecisao", "bonusCritico", "bonusMaestria", "bonusDefesa", "bonusDesvio", "bonusDanoCritico", "bonusDano", "pontosIniciais"].map(String::from).to_vec();
+    let mut nomes: Vec<String> = ["atri", "alvoDesvio", "alvoVida", "alvoVidaMax", "bonusAtaque", "bonusPrecisao", "bonusCritico", "bonusMaestria", "bonusDefesa", "bonusDesvio", "bonusDanoCritico", "bonusDano", "pontosIniciais"].map(String::from).to_vec();
     nomes.extend((0..6).map(|i| format!("atributo.{i}"))); nomes.extend((0..5).map(|i| format!("artTotal.{i}"))); for i in 0..m.cfg.niveis.len() { nomes.push(format!("nivelXp.{i}")); nomes.push(format!("nivelPontos.{i}")); }
+    nomes.extend(p.itens.iter().map(|x| format!("itemQtd.{}", x.num)));
     let (mut campos, mut dicas) = (Map::new(), Map::new());
+    for (l, n) in [(&p.personalizadas, "hab"), (&p.itens, "item")] { for x in l { campos.insert(format!("{n}Nome.{}", x.num), json!(x.nome)); campos.insert(format!("{n}Descricao.{}", x.num), json!(x.descricao)); } }
     for n in nomes { if let Some((c, v)) = m.campo(&n) { campos.insert(n.clone(), json!(c.texto(v))); dicas.insert(n, json!(c.dica())); } }
     for (n, v) in [("nome", &p.nome), ("titulo", &p.titulo), ("idade", &p.idade), ("altura", &p.altura), ("anotacoes", &p.anotacoes), ("armaDescricao", &p.arma_descricao), ("memoNome", &p.memo_nome), ("dados", &p.dados), ("memoDados", &p.memo_dados)] { campos.insert(n.into(), json!(v)); }
     let conta = match s.status_dano.as_str() { "Ataque" => format!("{} de Ataque", nm(s.ataque)), "Maestria Elemental" => format!("{} de Maestria", nm(s.maestria)), _ => format!("({} de Ataque + {} de Maestria)", nm(s.ataque), nm(s.maestria)) };
@@ -64,9 +66,10 @@ pub fn montar(m: &Mesa) -> Value {
         "pontos": {"n": pts, "titulo": if pts < 0 { "Pontos gastos a mais" } else if pts == 1 { "Ponto para gastar" } else { "Pontos para gastar" }, "detalhe": format!("{} iniciais + {} dos níveis. Usou {usados}.", m.cfg.pontos_iniciais, pts + usados - m.cfg.pontos_iniciais)},
         "atributos": (0..6).map(|i| { let x = calc::modificador(p.atributos[i]); json!({"nome": calc::ATRIBUTOS[i], "mod": if x > 0 { format!("+{x}") } else { x.to_string() }}) }).collect::<Vec<_>>(),
         "memo": {"tem": m.tem_memo(), "nome": m.nome_memo(), "ataca": p.memo_ataca, "vida": [m.vida_memo(), m.sm.vida_max()], "status": std::iter::once(json!({"nome": "Vida", "valor": m.sm.vida_max().to_string(), "bonus": 0})).chain(status(&m.sm, None)).collect::<Vec<_>>(), "rolagem": format!("Rolagem: {}", rolagem(&calc::dados_memo(p), &m.sm, esc))},
-        "combate": {"arma": format!("{} (Rank {}):  {rolagem_arma}", p.arma, p.rank),
+        "combate": {"efeitos": p.alvo_efeitos.iter().map(|c| json!({"nome": c.nome, "texto": c.descricao(), "turnos": c.turnos, "cor": calc::cor_elemento(if c.elemento.is_empty() { "Quantum" } else { &c.elemento })})).collect::<Vec<_>>(), "arma": format!("{} (Rank {}):  {rolagem_arma}", p.arma, p.rank),
             "chance": format!("Acerto {}{}\nCrítico {}   •   Dano Crítico +{}", pci(calc::chance_acerto(s.precisao, 0.0)), if p.alvo_desvio > 0.0 { format!(", ou {} se o alvo desviar", pci(com)) } else { String::new() }, pci(s.critico.clamp(0.0, 1.0)), pc(s.dano_critico)),
-            "reacao": m.reacao().map(|x| json!({"nome": x.nome, "dano": if x.dano == "-" { "" } else { &x.dano }, "efeito": x.efeito, "e1": x.e1, "e2": x.e2, "c1": calc::cor_elemento(&x.e1), "c2": calc::cor_elemento(&x.e2)}))},
+            "reacao": m.reacao().map(|x| json!({"nome": x.nome, "dano": if x.dano == "-" { String::new() } else { calc::com_maestria(&x.dano, s) }, "efeito": calc::com_maestria(&x.efeito, s), "e1": x.e1, "e2": x.e2, "c1": calc::cor_elemento(&x.e1), "c2": calc::cor_elemento(&x.e2)}))},
+        "personalizadas": p.personalizadas.iter().map(|x| x.num).collect::<Vec<_>>(), "itens": p.itens.iter().map(|x| x.num).collect::<Vec<_>>(),
         "habilidades": r.habilidades.iter().enumerate().filter(|(_, h)| h.classe == p.classe).map(|(i, h)| json!({"i": i, "nome": h.nome, "tipo": h.tipo, "custo": h.custo, "efeito": calc::efeito(&h.efeito, s), "pode": m.energia() >= h.custo})).collect::<Vec<_>>(),
         "set": set(m), "nivel": nivel(m),
         "regras": format!("{} armas, {} classes, {} habilidades e {} reações ({}).", r.armas.len(), r.classes.len(), r.habilidades.len(), r.reacoes.len(), if m.cfg.regras.is_none() { "originais" } else { "importadas da planilha" }),

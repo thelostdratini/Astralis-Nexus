@@ -10,8 +10,15 @@ use std::path::{Path, PathBuf};
 pub struct Artefato { pub estrelas: i32, pub total: i32, pub principal: String, pub secundarios: [String; 5], pub pontos: [i32; 5] }
 impl Default for Artefato { fn default() -> Self { Artefato { estrelas: 0, total: -1, principal: String::new(), secundarios: Default::default(), pontos: [0; 5] } } }
 
+/// uma habilidade criada pelo jogador ou um item do inventário; o número só vale enquanto o programa está aberto e diz à tela de quem é cada campo
+#[derive(Clone, Debug)]
+pub struct Anotado { pub num: usize, pub nome: String, pub descricao: String, pub quantidade: i32 }
+impl PartialEq for Anotado { fn eq(&self, o: &Self) -> bool { self.nome == o.nome && self.descricao == o.descricao && self.quantidade == o.quantidade } }
+impl Default for Anotado { fn default() -> Self { static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1); Anotado { num: N.fetch_add(1, std::sync::atomic::Ordering::Relaxed), nome: String::new(), descricao: String::new(), quantidade: 1 } } }
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Personagem {
+    pub personalizadas: Vec<Anotado>, pub itens: Vec<Anotado>, pub alvo_vida_max: i32, pub alvo_efeitos: Vec<crate::turnos::Continuo>,
     pub id: String, pub nome: String, pub titulo: String, pub arma: String, pub visao: String, pub classe: String, pub sexo: String, pub idade: String, pub altura: String, pub rank: String, pub dados: String, pub anotacoes: String, pub arma_descricao: String, pub status_dano: String,
     pub atributos: [i32; 6], pub set: [f64; 45], pub atri: f64, pub xp: i32,
     pub vida_perdida: i32, pub energia_gasta: i32, pub memo_vida_perdida: i32, pub memo_nome: String, pub memo_dados: String, pub memo_ataca: bool,
@@ -21,7 +28,7 @@ pub struct Personagem {
 }
 impl Default for Personagem {
     fn default() -> Self {
-        Personagem { id: novo_id(), nome: String::new(), titulo: String::new(), arma: String::new(), visao: String::new(), classe: String::new(), sexo: "Masculino".into(), idade: String::new(), altura: String::new(), rank: "E".into(), dados: "1d6".into(), anotacoes: String::new(), arma_descricao: String::new(), status_dano: String::new(),
+        Personagem { personalizadas: Vec::new(), itens: Vec::new(), alvo_vida_max: 0, alvo_efeitos: Vec::new(), id: novo_id(), nome: String::new(), titulo: String::new(), arma: String::new(), visao: String::new(), classe: String::new(), sexo: "Masculino".into(), idade: String::new(), altura: String::new(), rank: "E".into(), dados: "1d6".into(), anotacoes: String::new(), arma_descricao: String::new(), status_dano: String::new(),
             atributos: [5; 6], set: [0.0; 45], atri: 0.0, xp: 0, vida_perdida: 0, energia_gasta: 0, memo_vida_perdida: 0, memo_nome: String::new(), memo_dados: "2d6".into(), memo_ataca: true,
             retrato: String::new(), arma_imagem: String::new(), memo_imagem: String::new(), set_imagens: Default::default(), artefatos: Default::default(), alvo_elemento: String::new(), desvio_base: false, alvo_desvio: 0.05,
             bonus_precisao: 0.0, bonus_critico: 0.0, bonus_dano: 0.0, bonus_ataque: 0.0, bonus_maestria: 0.0, bonus_defesa: 0.0, bonus_desvio: 0.0, bonus_dano_critico: 0.0, alvo_vida: 0 }
@@ -73,7 +80,9 @@ impl Personagem {
         s(n, "Retrato", &mut p.retrato); s(n, "ArmaImagem", &mut p.arma_imagem); s(n, "MemoImagem", &mut p.memo_imagem); textos(n, "SetImagens", &mut p.set_imagens);
         if let Some(l) = filho(n, "Artefatos") { for (a, x) in p.artefatos.iter_mut().zip(l.children().filter(|c| c.is_element())) { num(x, "Estrelas", &mut a.estrelas)?; num(x, "Total", &mut a.total)?; s(x, "Principal", &mut a.principal); textos(x, "Secundarios", &mut a.secundarios); vetor(x, "Pontos", &mut a.pontos)?; } }
         s(n, "AlvoElemento", &mut p.alvo_elemento); num(n, "DesvioBase", &mut p.desvio_base)?; num(n, "AlvoDesvio", &mut p.alvo_desvio)?;
-        num(n, "BonusPrecisao", &mut p.bonus_precisao)?; num(n, "BonusCritico", &mut p.bonus_critico)?; num(n, "BonusDano", &mut p.bonus_dano)?; num(n, "BonusAtaque", &mut p.bonus_ataque)?; num(n, "BonusMaestria", &mut p.bonus_maestria)?; num(n, "BonusDefesa", &mut p.bonus_defesa)?; num(n, "BonusDesvio", &mut p.bonus_desvio)?; num(n, "BonusDanoCritico", &mut p.bonus_dano_critico)?; num(n, "AlvoVida", &mut p.alvo_vida)?;
+        num(n, "BonusPrecisao", &mut p.bonus_precisao)?; num(n, "BonusCritico", &mut p.bonus_critico)?; num(n, "BonusDano", &mut p.bonus_dano)?; num(n, "BonusAtaque", &mut p.bonus_ataque)?; num(n, "BonusMaestria", &mut p.bonus_maestria)?; num(n, "BonusDefesa", &mut p.bonus_defesa)?; num(n, "BonusDesvio", &mut p.bonus_desvio)?; num(n, "BonusDanoCritico", &mut p.bonus_dano_critico)?; num(n, "AlvoVida", &mut p.alvo_vida)?; num(n, "AlvoVidaMaxima", &mut p.alvo_vida_max)?; p.alvo_vida_max = p.alvo_vida_max.max(p.alvo_vida);
+        if let Some(l) = filho(n, "AlvoEfeitos") { for x in l.children().filter(|c| c.is_element()) { let mut c = crate::turnos::Continuo::default(); s(x, "Nome", &mut c.nome); s(x, "Dados", &mut c.dados); s(x, "Elemento", &mut c.elemento); num(x, "Fixo", &mut c.fixo)?; num(x, "Vida", &mut c.vida)?; num(x, "Turnos", &mut c.turnos)?; if c.turnos > 0 && (c.vida > 0 || crate::dado::valido(&c.dados)) { p.alvo_efeitos.push(c); } } }
+        for (lista, onde) in [("HabilidadesPersonalizadas", &mut p.personalizadas), ("Inventario", &mut p.itens)] { if let Some(l) = filho(n, lista) { for x in l.children().filter(|c| c.is_element()) { let mut a = Anotado::default(); s(x, "Nome", &mut a.nome); s(x, "Descricao", &mut a.descricao); num(x, "Quantidade", &mut a.quantidade)?; onde.push(a); } } }
         Ok(p)
     }
     pub fn para_xml(&self) -> String {
@@ -86,7 +95,10 @@ impl Personagem {
         e.abre("Artefatos"); for a in &self.artefatos { e.abre("Artefato"); e.v("Estrelas", a.estrelas); e.v("Total", a.total); e.t("Principal", &a.principal); e.abre("Secundarios"); for x in &a.secundarios { e.t("string", x); } e.fecha("Secundarios"); e.lista("Pontos", "int", &a.pontos); e.fecha("Artefato"); } e.fecha("Artefatos");
         e.t("AlvoElemento", &self.alvo_elemento); e.v("DesvioBase", self.desvio_base);
         for (n, v) in [("AlvoDesvio", self.alvo_desvio), ("BonusPrecisao", self.bonus_precisao), ("BonusCritico", self.bonus_critico), ("BonusDano", self.bonus_dano), ("BonusAtaque", self.bonus_ataque), ("BonusMaestria", self.bonus_maestria), ("BonusDefesa", self.bonus_defesa), ("BonusDesvio", self.bonus_desvio), ("BonusDanoCritico", self.bonus_dano_critico)] { e.v(n, v); }
-        e.v("AlvoVida", self.alvo_vida); e.0 + "</Personagem>"
+        e.v("AlvoVida", self.alvo_vida); if self.alvo_vida_max > 0 { e.v("AlvoVidaMaxima", self.alvo_vida_max); }
+        if !self.alvo_efeitos.is_empty() { e.abre("AlvoEfeitos"); for c in &self.alvo_efeitos { e.abre("Efeito"); e.t("Nome", &c.nome); e.t("Dados", &c.dados); e.t("Elemento", &c.elemento); e.v("Fixo", c.fixo); e.v("Vida", c.vida); e.v("Turnos", c.turnos); e.fecha("Efeito"); } e.fecha("AlvoEfeitos"); }
+        for (lista, tipo, l) in [("HabilidadesPersonalizadas", "Habilidade", &self.personalizadas), ("Inventario", "Item", &self.itens)] { if l.is_empty() { continue; } e.abre(lista); for a in l { e.abre(tipo); e.t("Nome", &a.nome); e.t("Descricao", &a.descricao); if tipo == "Item" { e.v("Quantidade", a.quantidade); } e.fecha(tipo); } e.fecha(lista); }
+        e.0 + "</Personagem>"
     }
 }
 impl Config {

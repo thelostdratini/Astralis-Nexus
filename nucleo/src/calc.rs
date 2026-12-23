@@ -112,6 +112,11 @@ pub fn tabela_padrao() -> Vec<NivelXp> { (1..=20).map(|n| NivelXp { nivel: n, xp
 /// base de 5% + Precisão; o Desvio só entra se o alvo desviou
 pub fn chance_acerto(precisao: f64, desvio: f64) -> f64 { (BASE_ACERTO + precisao - desvio).clamp(0.0, 1.0) }
 
+/// nas reações, mostra ao lado quanto vale a Maestria: "150% da Maestria" vira "150% da Maestria (107)"
+pub fn com_maestria(t: &str, s: &Status) -> String {
+    static M: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d+)% (?:da )?Maestria(?: Elemental)?").unwrap());
+    M.replace_all(t, |m: &Captures| format!("{} ({})", &m[0], arred(s.maestria * m[1].parse::<f64>().unwrap_or(0.0) / 100.0))).into_owned()
+}
 /// troca "30% da sua Vida Máxima" pelo número da ficha
 pub fn efeito(t: &str, s: &Status) -> String {
     static VIDA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d+)% da (?:sua )?Vida Máxima(?! do alvo)(?: do usuário)?").unwrap());

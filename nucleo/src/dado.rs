@@ -47,7 +47,7 @@ impl Dado {
     }
     fn cem(&mut self) -> f64 { (self.rolar)(1000) as f64 / 10.0 }
 
-    pub fn atacar(&mut self, s: &Status, dados: &str, escala: f64, desvio: f64, b_dano: f64, reacao: Option<&Reacao>, automatico: bool) -> Golpe {
+    pub fn atacar(&mut self, s: &Status, dados: &str, escala: f64, desvio: f64, b_dano: f64, reacao: Option<(&Reacao, f64)>, automatico: bool) -> Golpe {
         // o alvo rola o Desvio (d100): se tirar até ele, o Desvio inteiro sai da chance de acerto; se não, não sai nada
         let mut g = Golpe { automatico, desvio, ..Default::default() };
         if !automatico && desvio > 0.0 { g.rolou_desvio = true; g.dado_desvio = self.cem(); g.desviou = g.dado_desvio <= desvio * 100.0 + 1e-9; }
@@ -57,7 +57,7 @@ impl Dado {
         // segunda rolagem, só quando acerta: é crítico se tirar até a taxa crítica
         g.chance_critico = s.critico.clamp(0.0, 1.0); g.mult_critico = 1.0 + s.dano_critico; g.mult_bonus = 1.0 + b_dano; g.dado_critico = self.cem(); g.critico = g.dado_critico <= g.chance_critico * 100.0 + 1e-9;
         g.dano = self.avaliar(dados, 0.0); g.fixo = arred(s.base() * escala); g.total = arred((g.dano.total + g.fixo) as f64 * if g.critico { g.mult_critico } else { 1.0 } * g.mult_bonus);
-        if let Some(r) = reacao { g.dano_reacao = self.avaliar(&r.dano, s.maestria); g.reacao = Some(r.clone()); }
+        if let Some((r, maestria)) = reacao { g.dano_reacao = self.avaliar(&r.dano, maestria); g.reacao = Some(r.clone()); }
         g
     }
     /// rola os dados escritos no texto de uma habilidade

@@ -91,3 +91,24 @@ fn grava_ao_fundo_sem_perder_nada() {
     assert!(faz(&mut m.lock().unwrap(), "estado", json!({}))["v"]["erroSalvar"].is_string()); assert!(!m.lock().unwrap().salvar_pendente());
     fs::remove_file(d.join("Personagens")).unwrap(); fs::create_dir(d.join("Personagens")).unwrap(); assert!(m.lock().unwrap().salvar_pendente()); vai.store(false, Ordering::Relaxed); g.join().unwrap(); fs::remove_dir_all(d).unwrap();
 }
+
+/// habilidades personalizadas e inventário: guardar, reabrir, apagar só o certo e ir junto quando a ficha é enviada
+#[test]
+fn habilidades_personalizadas_e_inventario() {
+    let d = pasta("anotados"); let mut m = Mesa::abrir(&d, false).unwrap(); let novo = |m: &mut Mesa, l: &str| faz(m, "anotarNovo", json!({"lista": l}))["x"]["num"].as_i64().unwrap(); let poe = |m: &mut Mesa, c: String, t: &str| faz(m, "escrever", json!({"campo": c, "texto": t, "fim": true}))["x"]["ok"].as_bool().unwrap();
+    let (a, b, c) = (novo(&mut m, "hab"), novo(&mut m, "hab"), novo(&mut m, "hab")); for (k, t) in [(a, "Corte <&> Lunar"), (b, "Some"), (c, "Fica")] { assert!(poe(&mut m, format!("habNome.{k}"), t)); } assert!(poe(&mut m, format!("habDescricao.{a}"), "linha 1\nlinha \"2\" ✨"));
+    let (x, y) = (novo(&mut m, "item"), novo(&mut m, "item")); assert!(poe(&mut m, format!("itemNome.{x}"), "Poção")); assert!(poe(&mut m, format!("itemQtd.{x}"), "12")); assert!(!poe(&mut m, format!("itemQtd.{x}"), "-1")); assert!(!poe(&mut m, format!("itemQtd.{x}"), "abc")); faz(&mut m, "itemPasso", json!({"num": x, "d": 1})); for _ in 0..3 { faz(&mut m, "itemPasso", json!({"num": y, "d": -1})); }
+    faz(&mut m, "anotarApagar", json!({"lista": "hab", "num": b})); assert!(m.api("escrever", &json!({"campo": format!("habNome.{b}"), "texto": "fantasma", "fim": true})).is_err()); assert!(m.api("anotarNovo", &json!({"lista": "outra"})).is_err());
+    let confere = |m: &mut Mesa| { let p = m.p(); assert_eq!(p.personalizadas.iter().map(|h| h.nome.as_str()).collect::<Vec<_>>(), ["Corte <&> Lunar", "Fica"]); assert_eq!(p.personalizadas[0].descricao, "linha 1\nlinha \"2\" ✨"); assert_eq!(p.itens.iter().map(|i| (i.nome.as_str(), i.quantidade)).collect::<Vec<_>>(), [("Poção", 13), ("", 0)]); };
+    confere(&mut m); assert!(m.salvar()); let enviada = faz(&mut m, "exportar", json!({}))["dados"].clone(); drop(m); let mut m = Mesa::abrir(&d, false).unwrap(); confere(&mut m); fs::remove_dir_all(d).unwrap();
+    let d = pasta("anotados2"); let mut m = Mesa::abrir(&d, true).unwrap(); faz(&mut m, "receber", json!({"dados": enviada})); confere(&mut m); let v = faz(&mut m, "estado", json!({})); let n = v["v"]["itens"][0].as_i64().unwrap(); assert_eq!(v["v"]["campos"][format!("itemNome.{n}")], "Poção"); fs::remove_dir_all(d).unwrap();
+}
+
+/// tirar XP nunca passa de 0 nem faz voltar de nível
+#[test]
+fn xp_travada() {
+    let d = pasta("xp"); let mut m = Mesa::abrir(&d, false).unwrap(); let x = |m: &mut Mesa, n: i64| { faz(m, "xp", json!({"n": n})); (m.p().xp, m.s.nivel) };
+    assert_eq!(x(&mut m, -10_000_000), (0, 1)); assert_eq!(x(&mut m, 30), (30, 1)); assert_eq!(x(&mut m, -31), (0, 1));
+    for l in m.cfg.niveis.clone() { let falta = l.xp - m.p().xp; if falta > 0 { x(&mut m, falta as i64); } assert_eq!((m.p().xp, m.s.nivel), (l.xp, l.nivel)); assert_eq!(x(&mut m, -1), (l.xp, l.nivel), "no começo do nível não desce"); assert_eq!(x(&mut m, 5), (l.xp + 5, l.nivel)); assert_eq!(x(&mut m, -2), (l.xp + 3, l.nivel), "dentro do nível tira normal"); assert_eq!(x(&mut m, -9_999_999), (l.xp, l.nivel)); }
+    assert!(m.salvar()); drop(m); fs::remove_dir_all(d).unwrap();
+}

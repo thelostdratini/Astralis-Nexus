@@ -10,6 +10,7 @@ pub mod regras;
 pub mod som;
 pub mod textos;
 pub mod troca;
+pub mod turnos;
 pub mod visao;
 
 pub use mesa::Mesa;

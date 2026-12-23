@@ -1,7 +1,7 @@
 // Telas do Astralis Nexus. As regras e as contas ficam no núcleo em Rust; aqui só se mostra e se pergunta.
 'use strict';
-const ABAS = ['Ficha', 'Personagem', 'Combate', 'Habilidades', 'Memosprite', 'Set', 'Nível e XP', 'Regras'];
-const CENA = { Ficha: 'mondstadt', Personagem: 'sumeru', Combate: 'inazuma', Habilidades: 'liyue', Memosprite: 'sumeru', Set: 'inazuma', 'Nível e XP': 'liyue', Regras: 'mondstadt' };
+const ABAS = ['Ficha', 'Personagem', 'Combate', 'Habilidades', 'Habilidades personalizadas', 'Memosprite', 'Set', 'Inventário', 'Nível e XP', 'Regras'];
+const CENA = { Ficha: 'mondstadt', Personagem: 'sumeru', Combate: 'inazuma', Habilidades: 'liyue', 'Habilidades personalizadas': 'liyue', Memosprite: 'sumeru', Set: 'inazuma', Inventário: 'mondstadt', 'Nível e XP': 'liyue', Regras: 'mondstadt' };
 let V = null, pagina = 'Ficha', ligados = [], fixos = [], concluir = null, naMesa = [];
 const $ = id => document.getElementById(id), escreve = (e, t) => { t = String(t); if (e.textContent !== t) e.textContent = t; };
 
@@ -24,7 +24,7 @@ function receber(v) {
   if (refaz) { if (antes && antes.id !== v.id) { resultado = mesaAtaque = null; adiantar(); } montar(); } else for (const f of [...fixos, ...ligados]) f();
 }
 // o que muda o desenho da página, e não só os números dela
-const chave = v => pagina === 'Nível e XP' ? String(v.nivel.linhas.length) : pagina === 'Habilidades' ? JSON.stringify(v.habilidades.map(x => [x.i, x.nome, x.tipo, x.custo])) : '';
+const chave = v => pagina === 'Nível e XP' ? String(v.nivel.linhas.length) : pagina === 'Habilidades' ? JSON.stringify(v.habilidades.map(x => [x.i, x.nome, x.tipo, x.custo])) : pagina === 'Habilidades personalizadas' ? v.personalizadas.join() : pagina === 'Inventário' ? v.itens.join() : '';
 
 // ---- montar elementos
 function h(tag, p, ...filhos) {
@@ -36,6 +36,11 @@ function ligar(f) { ligados.push(f); f(); return f; }
 const texto = (tag, f, p) => { const e = h(tag, p); ligar(() => escreve(e, f())); return e; };
 const bt = (t, f, p) => h('button', { type: 'button', textContent: t, onclick: f, ...p }), dica = t => h('div.dica', { textContent: t });
 const cartao = (t, ...c) => h('section.cartao', null, h('h2', { textContent: t }), h('div', null, ...c));
+// quadro que minimiza e expande pelo título; o aparelho lembra como ficou
+function dobravel(t, ...c) {
+  const q = cartao('', ...c), chave = 'fechado.' + t, b = h('button.dobra', { type: 'button', onclick: () => { muda(!q.classList.contains('fechado')); try { localStorage.setItem(chave, q.classList.contains('fechado') ? '1' : ''); } catch { } } }, h('span', { textContent: t }), h('i', { 'aria-hidden': 'true' }));
+  const muda = f => { q.classList.toggle('fechado', f); b.setAttribute('aria-expanded', String(!f)); b.title = f ? 'Expandir' : 'Minimizar'; }; q.firstChild.append(b); let f = false; try { f = localStorage.getItem(chave) === '1'; } catch { } muda(f); return q;
+}
 const campo = (t, c) => h('div.campo', null, h('span', { textContent: t }), c), espaco = (t, ...c) => h('div.espaco', null, h('span', { textContent: t }), ...c);
 
 // número, texto ou dado: vale enquanto digita; ao sair, volta ao último valor aceito
@@ -43,7 +48,7 @@ function entrada(c, nome, p = {}) {
   const numero = c in V.dicas, e = h(p.area ? 'textarea' : numero ? 'input.n' : 'input', { nome, title: V.dicas[c] || p.dica || '', value: V.campos[c], autocomplete: 'off', spellcheck: false, ...(p.area ? {} : { type: 'text' }) });
   if (numero && !c.startsWith('bonus')) e.inputMode = 'decimal'; if (p.lig) e.id = p.lig; let vez = 0;
   const manda = async fim => { const eu = ++vez, x = await api('escrever', { campo: c, texto: e.value, fim }).catch(er => { perguntar(String(er), ['Fechar']); return null; }); if (eu !== vez || !x) return; e.classList.toggle('ruim', !x.ok && !fim); if (fim) e.value = V.campos[c]; };
-  e.addEventListener('input', () => manda(false)); e.addEventListener('blur', () => { if (e.value !== V.campos[c] || e.classList.contains('ruim')) manda(true); });
+  e.addEventListener('input', () => manda(false)); e.addEventListener('blur', () => { if (c in V.campos && e.value !== V.campos[c] || e.classList.contains('ruim')) manda(true); });
   if (!p.area) e.addEventListener('keydown', async k => { if (k.key === 'Enter') { await manda(true); if (V.celular) e.blur(); else e.select(); } }); if (numero) e.addEventListener('focus', () => e.select());
   ligar(() => { if (document.activeElement !== e && e.value !== V.campos[c]) { e.value = V.campos[c]; e.classList.remove('ruim'); } }); return e;
 }
@@ -162,7 +167,7 @@ let medindo = 0; const medirLogo = () => { if (!medindo) medindo = requestAnimat
 
 // ---- páginas
 const PAGINAS = {
-  Ficha: pgFicha, Personagem: pgPersonagem, Combate: pgCombate, Habilidades: pgHabilidades, Memosprite: pgMemo, Set: pgSet, 'Nível e XP': pgNivel, Regras: pgRegras
+  Ficha: pgFicha, Personagem: pgPersonagem, Combate: pgCombate, Habilidades: pgHabilidades, 'Habilidades personalizadas': pgPersonalizadas, Inventário: pgInventario, Memosprite: pgMemo, Set: pgSet, 'Nível e XP': pgNivel, Regras: pgRegras
 };
 function pgPersonagem() { return cartao('Personagem', h('div.grade2', null, campo('Título:', entrada('titulo', 'Título')), campo('Nome:', entrada('nome', 'Nome')), campo('Arma:', escolha('arma', 'Arma')), campo('Idade:', entrada('idade', 'Idade')), campo('Classes:', escolha('classe', 'Classes')), campo('Sexo:', escolha('sexo', 'Sexo')), campo('Visão:', escolha('visao', 'Visão')), campo('Altura:', entrada('altura', 'Altura')))); }
 
@@ -187,20 +192,21 @@ function registro() { const s = h('div'); let topo = -1; ligar(() => { const l =
 
 let resultado = null, mesaAtaque = null, mesaLivre = null;
 function pgCombate() {
-  const alvo = cartao('Alvo', campo('Desvio (%):', entrada('alvoDesvio', 'Desvio (%)')), campo('Vida:', entrada('alvoVida', 'Vida')), campo('Elemento:', escolha('alvoElemento', 'Elemento')), dica('O alvo rola o Desvio antes do seu acerto. O Desvio base é 5%. Elemento é o que já está no alvo. A sua Visão reage com ele. Deixe a Vida em 0 se não quiser acompanhar.'));
-  const bon = cartao('Bônus temporários', [['Ataque', 'bonusAtaque'], ['Precisão', 'bonusPrecisao', 1], ['Crítico', 'bonusCritico', 1], ['Maestria Elemental', 'bonusMaestria'], ['Defesa', 'bonusDefesa'], ['Desvio', 'bonusDesvio', 1], ['Dano Crítico', 'bonusDanoCritico', 1], ['Dano final', 'bonusDano', 1]].map(([n, c, p]) => campo(n + (p ? ' (%):' : ':'), entrada(c, 'Bônus de ' + n))), bt('Zerar bônus', () => agir('zerarBonus'), { style: 'width:100%' }), dica('Somam no Status da Ficha, que fica verde. Use números negativos para penalidades. Não passam para o Memosprite.')); bon.classList.add('bon');
+  const alvo = cartao('Alvo', campo('Desvio (%):', entrada('alvoDesvio', 'Desvio (%)')), campo('Vida:', entrada('alvoVida', 'Vida')), campo('Vida máxima:', entrada('alvoVidaMax', 'Vida máxima do alvo')), campo('Elemento:', escolha('alvoElemento', 'Elemento')), dica('O alvo rola o Desvio antes do seu acerto. O Desvio base é 5%. Elemento é o que já está no alvo. A sua Visão reage com ele. Deixe a Vida em 0 se não quiser acompanhar.'));
+  const bon = dobravel('Bônus temporários', h('div.grade', null, [['Ataque', 'bonusAtaque'], ['Precisão', 'bonusPrecisao', 1], ['Crítico', 'bonusCritico', 1], ['Maestria Elemental', 'bonusMaestria'], ['Defesa', 'bonusDefesa'], ['Desvio', 'bonusDesvio', 1], ['Dano Crítico', 'bonusDanoCritico', 1], ['Dano final', 'bonusDano', 1]].map(([n, c, p]) => campo(n + (p ? ' (%):' : ':'), entrada(c, 'Bônus de ' + n)))), bt('Zerar bônus', () => agir('zerarBonus'), { style: 'width:100%' }), dica('Somam no Status da Ficha, que fica verde. Use números negativos para penalidades. Não passam para o Memosprite.')); bon.classList.add('bon');
   const re = h('div'); let antes; ligar(() => { const x = V.combate.reacao, k = JSON.stringify(x); if (k === antes) return; antes = k; re.replaceChildren(x ? caixaReacao(x) : dica('Sem reação: o alvo está sem elemento.')); });
+  const ef = h('div'); let ant2; ligar(() => { const l = V.combate.efeitos, k = JSON.stringify(l); if (k === ant2) return; ant2 = k; ef.replaceChildren(...(l.length ? [h('div.efeitos', { nome: 'Efeitos no alvo' }, h('div.rot', { textContent: 'Efeitos no alvo' }), l.map(x => h('div.efe', { style: 'border-left-color:' + x.cor }, h('div', null, h('b', { textContent: x.nome + ' • ' + (x.turnos === 1 ? 'falta 1 turno' : 'faltam ' + x.turnos + ' turnos') }), h('div', { textContent: x.texto })), bt('Tirar', () => agir('tirarEfeito', { nome: x.nome }), { nome: 'Tirar ' + x.nome }))), bt('Passar o turno', () => atacar('passarTurno'), { style: 'width:100%' }))] : [])); });
   if (!mesaAtaque) { resultado = h('div', { 'aria-live': 'polite' }); mesaAtaque = h('div.mesa', null, dica('Os dados do ataque rolam aqui.')); } mesaLivre = h('div.mesa');
   const e = h('input', { type: 'text', value: '1d20', nome: 'Dados avulsos', title: 'Exemplos: 1d20 ou 2d6 + 3', autocomplete: 'off', style: 'width:130px', onkeydown: k => { if (k.key === 'Enter') rolar(); } }), rolar = async () => { if (concluir) { terminar(); return; } const o = await api('rolar', { expr: e.value }, false).catch(() => null); const x = o && (o.x || o); e.classList.toggle('ruim', !x || !x.ok); if (!x || !x.ok) return; rolarDados(mesaLivre, x.linhas, () => { mesaLivre.append(h('div.total', { textContent: x.total })); receber(o.v); }); };
-  const atk = cartao('Ataque', texto('div.forte', () => V.combate.arma), texto('div.chance', () => V.combate.chance), re, bt('Atacar', atacar, { className: 'atacar' }), resultado);
-  const livre = cartao('Dados avulsos', h('div.fila', null, e, bt('Rolar', rolar)), mesaLivre, marca('Som dos dados', () => V.cfg.som, v => { if (!v) Dados.calar(); agir('som', { v }); }));
-  return h('div.cols.comb', null, h('div.c1', null, alvo, bon, cartao('Registro', registro())), h('div.c2', null, atk), h('div.c3', null, cartao('Vida e energia', ajuste('Vida', 'vida', 'Sofrer dano', 'Curar'), ajuste('Energia', 'energia', 'Gastar', 'Recuperar')), livre, cartao('Dados do ataque', mesaAtaque)));
+  const atk = cartao('Ataque', texto('div.forte', () => V.combate.arma), texto('div.chance', () => V.combate.chance), re, bt('Atacar', () => atacar('atacar'), { className: 'atacar' }), ef, resultado);
+  const livre = dobravel('Dados avulsos', h('div.fila', null, e, bt('Rolar', rolar)), mesaLivre, marca('Som dos dados', () => V.cfg.som, v => { if (!v) Dados.calar(); agir('som', { v }); }));
+  return h('div.cols.comb', null, h('div.c1', null, alvo, livre, bon, cartao('Registro', registro())), h('div.c2', null, atk), h('div.c3', null, cartao('Vida e energia', ajuste('Vida', 'vida', 'Sofrer dano', 'Curar'), ajuste('Energia', 'energia', 'Gastar', 'Recuperar')), cartao('Dados do ataque', mesaAtaque)));
 }
 function caixaReacao(x) { const el = n => h('img', { src: 'visao_' + n.replace('á', 'a') + '.png', alt: n }), c = h('div.reacao', { nome: 'Reação ' + x.nome }, h('div.tp', null, el(x.e1), el(x.e2), h('span', { textContent: x.nome })), h('div.cx', null, x.dano ? h('div.rot', { textContent: 'Dano: ' + x.dano }) : null, h('div.dica', { textContent: 'O que faz:' }), h('div.ef', { textContent: x.efeito }))); c.style.setProperty('--c1', x.c1); c.style.setProperty('--c2', x.c2); return c; }
 function placa(p) { return h('div.placa', { style: 'background:' + p.cor }, h('div.t', { textContent: p.titulo }), p.dano ? h('div.d', { textContent: p.dano }) : null, p.texto, p.margem ? h('div.m' + (p.acertou ? '.ok' : ''), { textContent: p.margem }) : null); }
-async function atacar() {
+async function atacar(o_que = 'atacar') {
   if (concluir) { terminar(); return; } // clicar durante a rolagem só pula a animação
-  const res = resultado, mesa = mesaAtaque; concluir = () => { }; let o; try { o = await api('atacar', {}, false); } catch (e) { concluir = null; perguntar(String(e), ['Fechar']); return; } concluir = null; mesaLivre.replaceChildren(); res.replaceChildren(dica('Rolando os dados...'));
+  const res = resultado, mesa = mesaAtaque; concluir = () => { }; let o; try { o = await api(o_que, {}, false); } catch (e) { concluir = null; perguntar(String(e), ['Fechar']); return; } concluir = null; mesaLivre.replaceChildren(); res.replaceChildren(dica('Rolando os dados...'));
   rolarDados(mesa, o.x.linhas, () => { res.replaceChildren(...o.x.placas.map(placa), ...(o.x.alvo ? [h('div.forte', { textContent: o.x.alvo })] : [])); receber(o.v); if (innerWidth <= 760 && res.isConnected) res.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); if (mesa.isConnected) mesa.scrollIntoView({ block: 'nearest', behavior: innerWidth <= 760 ? 'smooth' : 'auto' });
 }
 // os dados rolam de 2 em 2, sem misturar categorias; quanto mais rodadas, mais rápida cada uma
@@ -220,8 +226,21 @@ function pgHabilidades() {
   const l = V.habilidades.map((x, i) => { const b = bt('Usar', () => agir('habilidade', { i: x.i })); ligar(() => { const y = V.habilidades[i]; b.disabled = !y.pode; escreve(b, y.pode ? 'Usar' : 'Sem energia'); }); return cartao(x.nome, h('div.habl', null, h('div', null, h('div.tp', { textContent: 'Tipo: ' + x.tipo + '   •   Custo de Energia: ' + x.custo }), texto('div.ef', () => V.habilidades[i].efeito)), b)); });
   return h('div.cols.hab', null, h('div', null, l), cartao('Registro', dica('Usar gasta a energia e rola os dados do texto. Cura, escudo e efeitos no alvo você aplica na aba Combate.'), registro()));
 }
+// o que o próprio jogador escreve: cada habilidade ou item tem um número fixo, então apagar um não mexe nos outros
+async function anotarNovo(lista, campo) { const x = await agir('anotarNovo', { lista }); if (!x || !x.num) return; const e = $(campo + x.num); if (e) { e.focus({ preventScroll: true }); e.closest('.cartao,.item').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+async function anotarApagar(lista, num, nome, outro) { const n = V.campos[nome].trim(); if ((n || V.campos[outro].trim()) && await perguntar('Apagar ' + (n || (lista === 'hab' ? 'esta habilidade' : 'este item')) + '?\nNão dá para desfazer.', ['Apagar', 'Cancelar']) !== 0) return; agir('anotarApagar', { lista, num }); }
+function pgPersonalizadas() {
+  const l = V.personalizadas.map((k, i) => { const n = 'habNome.' + k, d = 'habDescricao.' + k, desc = entrada(d, 'Descrição da habilidade ' + (i + 1), { area: true }); desc.placeholder = 'O que ela faz, custo, alcance, duração...'; const nome = entrada(n, 'Nome da habilidade ' + (i + 1), { lig: 'habNome.' + k }); nome.placeholder = 'Nome da habilidade';
+    const c = cartao('', campo('Nome:', nome), h('div.rot', { textContent: 'Descrição:' }), desc, h('div.fila.fim', null, bt('Apagar', () => anotarApagar('hab', k, n, d), { nome: 'Apagar habilidade ' + (i + 1) }))); ligar(() => escreve(c.firstChild, (V.campos[n] || '').trim() || 'Habilidade sem nome')); return c; });
+  return h('div.proprias', null, cartao('Habilidades personalizadas', dica(l.length ? 'Escreva o nome e a descrição. Tudo é salvo sozinho.' : 'Nenhuma habilidade ainda. Crie as habilidades únicas do seu personagem, com nome e descrição.'), h('div.fila', { style: 'margin-top:10px' }, bt('Adicionar habilidade', () => anotarNovo('hab', 'habNome.')))), h('div.lista', null, l));
+}
+function pgInventario() {
+  const l = V.itens.map((k, i) => { const n = 'itemNome.' + k, d = 'itemDescricao.' + k, q = 'itemQtd.' + k, x = ' ' + (i + 1), nome = entrada(n, 'Nome do item' + x, { lig: 'itemNome.' + k }), desc = entrada(d, 'Descrição do item' + x, { area: true }); nome.placeholder = 'Nome do item'; desc.placeholder = 'Descrição'; desc.rows = 1;
+    return h('div.item', null, nome, h('div.qtd', null, bt('−', () => agir('itemPasso', { num: k, d: -1 }), { nome: 'Diminuir item' + x }), entrada(q, 'Quantidade do item' + x), bt('+', () => agir('itemPasso', { num: k, d: 1 }), { nome: 'Aumentar item' + x })), desc, bt('Apagar', () => anotarApagar('item', k, n, d), { nome: 'Apagar item' + x })); });
+  return h('div', null, cartao('Inventário', l.length ? h('div.item.cab', null, ['Item', 'Quantidade', 'Descrição', ''].map(t => h('span', { textContent: t }))) : dica('O inventário está vazio. Adicione o primeiro item.'), l, h('div.fila', { style: 'margin-top:12px' }, bt('Adicionar item', () => anotarNovo('item', 'itemNome.')))));
+}
 function pgMemo() {
-  const im = cartao('Memosprite', quadro('memo', () => V.imagens.memo, 'Imagem do Memosprite', { cls: 'pe' }), campo('Nome:', entrada('memoNome', 'Nome')), campo('Dados:', entrada('memoDados', 'Dados', { dica: 'Exemplos: 2d6 ou 1d8 + 3' })), texto('div.forte', () => V.memo.rolagem), marca('Ataca junto comigo', () => V.memo.ataca, v => agir('memoAtaca', { v })), dica('Se você acertar, ele acerta sem rolar. Se você errar, ele rola a própria Precisão.')); im.classList.add('img', 'cresce');
+  const im = cartao('Memosprite', quadro('memo', () => V.imagens.memo, 'Imagem do Memosprite', { cls: 'pe' }), campo('Nome:', entrada('memoNome', 'Nome')), campo('Dados:', entrada('memoDados', 'Dados', { dica: 'Exemplos: 2d6 ou 1d8 + 3' })), texto('div.forte', () => V.memo.rolagem), marca('Ataca junto comigo', () => V.memo.ataca, v => agir('memoAtaca', { v })), dica('Se você acertar, ele acerta sem rolar. Se você errar, ele rola a própria Precisão. Nas reações dele vale a sua Maestria Elemental, e o efeito no alvo entra só uma vez por rodada.')); im.classList.add('img', 'cresce');
   const st = cartao('Status', h('div.blocos', null, V.memo.status.map((s, i) => h('div.bloco', null, h('span', { textContent: s.nome }), texto('b', () => V.memo.status[i].valor))))); st.classList.add('cresce');
   return h('div.cols.memo', null, h('div', null, im), h('div', null, cartao('Vida', barra('verde', () => V.memo.vida, 'HP', true), h('div', { style: 'height:12px' }), ajuste('HP', 'memo', 'Sofrer dano', 'Curar')), st));
 }
@@ -255,7 +274,7 @@ function caberSet() {
 function pgNivel() {
   const g = h('i.ceu'), gt = h('b'); ligar(() => { g.style.width = 100 * V.nivel.barra + '%'; escreve(gt, V.nivel.barraTexto); }); const e = h('input.n', { type: 'text', inputMode: 'numeric', nome: 'XP ganho', autocomplete: 'off', style: 'width:100px' }), add = s => { const n = /^\s*\d{1,8}\s*$/.test(e.value) ? +e.value : 0, ok = n > 0 && n <= 10000000; e.classList.toggle('ruim', !ok); if (ok) { e.value = ''; agir('xp', { n: s * n }); } };
   const tab = h('div.tab', null, h('div.cab', null, ['Nível', 'XP total', 'Para subir', 'Pontos'].map(t => h('span', { textContent: t }))), V.nivel.linhas.map((x, i) => { const sobe = h('span.sobe'), l = h('div', null, h('span.selo', { textContent: x.nivel }), x.primeiro ? h('span', { textContent: '0' }) : entrada('nivelXp.' + x.i, 'XP do nível ' + x.nivel), sobe, entrada('nivelPontos.' + x.i, 'Pontos do nível ' + x.nivel)); ligar(() => { const y = V.nivel.linhas[i]; l.className = (y.atual ? 'atual ' : '') + (y.passou ? 'passou' : ''); l.title = y.atual ? 'Nível atual de ' + V.cab.nome : ''; escreve(sobe, y.sobe); sobe.classList.toggle('ruim', y.ruim); }); return l; })), ini = entrada('pontosIniciais', 'Pontos iniciais'); ini.style.width = '90px';
-  return h('div.cols.niv', null, cartao('Progresso', texto('div.grande', () => V.nivel.titulo), texto('div', () => V.nivel.pontos), h('div.barra.alta', { style: 'margin:10px 0 12px' }, g, gt), h('div.fila', null, e, bt('Ganhar XP', () => add(1)), bt('Remover XP', () => add(-1)))),
+  return h('div.cols.niv', null, cartao('Progresso', texto('div.grande', () => V.nivel.titulo), texto('div', () => V.nivel.pontos), h('div.barra.alta', { style: 'margin:10px 0 12px' }, g, gt), h('div.fila', null, e, bt('Ganhar XP', () => add(1)), bt('Remover XP', () => add(-1))), dica('Remover XP para no começo do nível atual: nunca fica abaixo de 0 nem volta de nível.')),
     cartao('Tabela de níveis', dica('Valores provisórios. Troque pelos do seu sistema. A tabela vale para todos os personagens.'), h('div', { style: 'height:8px' }), campo('Pontos iniciais:', ini), dica('Somam aos 5 com que cada atributo começa.'), texto('div.rot', () => V.nivel.erro, { style: 'color:#B03024;margin:8px 0 4px' }), tab, h('div.fila', { style: 'margin-top:10px' }, bt('Adicionar nível', () => agir('nivelMais')), bt('Remover último', () => agir('nivelMenos')))));
 }
 function pgRegras() {
