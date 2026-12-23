@@ -92,6 +92,20 @@ fn grava_ao_fundo_sem_perder_nada() {
     fs::remove_file(d.join("Personagens")).unwrap(); fs::create_dir(d.join("Personagens")).unwrap(); assert!(m.lock().unwrap().salvar_pendente()); vai.store(false, Ordering::Relaxed); g.join().unwrap(); fs::remove_dir_all(d).unwrap();
 }
 
+/// habilidades: os dados que saíram, um por um, e a soma de cada rolagem do texto
+#[test]
+fn habilidades_mostram_a_conta() {
+    let d = std::env::temp_dir().join(format!("astralis_habil_{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); let mut m = Mesa::abrir(&d, false).unwrap(); m.dado = nucleo::dado::Dado { rolar: Box::new(|f| f - 1) }; let mut com_dados = 0;
+    for classe in m.r.classes.clone() { m.api("escolher", &json!({"campo": "classe", "valor": classe})).unwrap(); let n = m.r.habilidades.len();
+        for i in 0..n { if m.r.habilidades[i].classe != classe { continue; } m.api("ajuste", &json!({"alvo": "energia", "n": 999})).unwrap(); let antes = m.energia(); let h = m.r.habilidades[i].clone(); let texto = nucleo::calc::efeito(&h.efeito, &m.s);
+            let r = match m.api("habilidade", &json!({"i": i})) { Ok(r) => r, Err(e) => { assert!(e.contains("energia") && antes < h.custo, "{e}"); continue; } }; assert_eq!(antes - m.energia(), h.custo); let p = &r["x"]["placas"][0]; let g = r["x"]["linhas"][0]["grupos"].as_array().unwrap(); let conta = p["texto"].as_str().unwrap(); assert_eq!(p["titulo"], h.nome);
+            if g.is_empty() { assert_eq!(conta, "Sem dados para rolar."); continue; } com_dados += 1; assert_eq!(conta.lines().count(), g.len());
+            for (g, l) in g.iter().zip(conta.lines()) { let termo = g["nome"].as_str().unwrap(); assert!(texto.contains(termo), "{termo}"); let dados: i64 = g["pecas"].as_array().unwrap().iter().map(|x| x["valor"].as_i64().unwrap()).sum(); let fixo: i64 = termo.split(" + ").nth(1).map_or(0, |x| x.parse().unwrap()); assert!(l.ends_with(&format!("= {}", dados + fixo)), "{l}"); if g_unico(&r) { assert_eq!(p["dano"], (dados + fixo).to_string()); } }
+        } }
+    assert!(com_dados >= 8, "{com_dados}"); drop(m); let _ = std::fs::remove_dir_all(d);
+}
+fn g_unico(r: &Value) -> bool { r["x"]["linhas"][0]["grupos"].as_array().unwrap().len() == 1 }
+
 /// habilidades personalizadas e inventário: guardar, reabrir, apagar só o certo e ir junto quando a ficha é enviada
 #[test]
 fn habilidades_personalizadas_e_inventario() {
@@ -111,4 +125,11 @@ fn xp_travada() {
     assert_eq!(x(&mut m, -10_000_000), (0, 1)); assert_eq!(x(&mut m, 30), (30, 1)); assert_eq!(x(&mut m, -31), (0, 1));
     for l in m.cfg.niveis.clone() { let falta = l.xp - m.p().xp; if falta > 0 { x(&mut m, falta as i64); } assert_eq!((m.p().xp, m.s.nivel), (l.xp, l.nivel)); assert_eq!(x(&mut m, -1), (l.xp, l.nivel), "no começo do nível não desce"); assert_eq!(x(&mut m, 5), (l.xp + 5, l.nivel)); assert_eq!(x(&mut m, -2), (l.xp + 3, l.nivel), "dentro do nível tira normal"); assert_eq!(x(&mut m, -9_999_999), (l.xp, l.nivel)); }
     assert!(m.salvar()); drop(m); fs::remove_dir_all(d).unwrap();
+}
+
+/// baixa de verdade o app publicado, como o celular faz. Precisa de internet: cargo test --test uso -- --ignored
+#[test] #[ignore]
+fn baixa_o_app_publicado() {
+    let d = pasta("app"); let arq = d.join("atualizar").join("AstralisNexus.apk"); for _ in 0..2 { nucleo::atualizacao::baixar_app(&arq).unwrap(); } assert_eq!(nucleo::atualizacao::CHEGOU.load(std::sync::atomic::Ordering::Relaxed), 100);
+    assert_eq!(fs::read_dir(arq.parent().unwrap()).unwrap().count(), 1); println!("{}", arq.display()); if let Ok(x) = std::env::var("COPIA") { fs::copy(&arq, x).unwrap(); } let _ = fs::remove_dir_all(d);
 }

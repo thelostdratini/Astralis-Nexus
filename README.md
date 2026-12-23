@@ -15,14 +15,14 @@ O Windows pode avisar que o programa é desconhecido, porque ele não tem assina
 
 ### Android
 
-1. No celular, abra a [última release](https://github.com/thelostdratini/Astralis-Nexus/releases/latest) e baixe o `AstralisNexus.apk`. Precisa de Android 8 ou mais novo.
+1. No celular, abra a [versão 2.4](https://github.com/thelostdratini/Astralis-Nexus/releases/tag/v2.4), a mais nova para Android, e baixe o `AstralisNexus.apk`. Precisa de Android 8 ou mais novo.
 2. Toque no arquivo e permita a instalação quando o Android pedir. Ele avisa porque o app não vem da loja.
 
 ## Atualizar
 
 A partir da versão 1.1, o programa avisa ao abrir quando há versão nova. Clique em **Atualizar**: ele baixa, troca o arquivo e abre de novo. As fichas não mudam. Também dá para usar **Procurar atualização**, no fim do menu.
 
-No Android, o aviso abre a página para baixar o app novo. Instale por cima, sem desinstalar: as fichas continuam.
+A versão 2.5 saiu só para Windows. No Android, continue na 2.4 mesmo que o aviso apareça. Quando houver app novo, o aviso abre a página para baixar. Instale por cima, sem desinstalar: as fichas continuam.
 
 Quem ainda tem a 1.1, 1.2 ou 1.3 precisa baixar a 1.4 à mão uma vez. Depois disso, volta a ser automático.
 

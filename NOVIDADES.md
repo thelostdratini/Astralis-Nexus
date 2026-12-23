@@ -2,6 +2,17 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.5
+
+- Esta versão é só para Windows. No celular, continue na 2.4 por enquanto.
+- As sete armas têm passivas próprias. Arco, Catalizador Arcano e Catalizador de Condução ganharam ataque especial, e o Espadão pode usar a reação quando erra.
+- Perícia Agilidade para Espada, Lança e Catalizador de Combate: gaste EXP para ganhar até 3 ataques extras por turno.
+- As nove Visões têm efeito próprio no Combate: Queimado, Carregado, Gelo Sólido, Estruturado, Impedimento, Inundar, Espalhar, Afinidade Elemental e Divergência.
+- O alvo tem Defesa, que é subtraída do dano. A Divergência reduz a Defesa em 25 × o seu nível.
+- Colapso Estelar, Colapso Tectônico, Horizonte de Eventos, Aceleração e Estilhaçar funcionam como nas regras.
+- Terreno difícil: o inimigo rola o acerto duas vezes e fica com a maior.
+- Habilidades agora rolam os dados e mostram o resultado de cada um e a soma.
+
 ## 2.4
 
 - Aba nova Habilidades personalizadas: crie as habilidades únicas do personagem, com nome e descrição.

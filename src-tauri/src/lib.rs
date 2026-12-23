@@ -21,6 +21,10 @@ fn api(app: AppHandle, estado: State<Estado>, nome: String, args: Value) -> Resu
             let _ = tauri_plugin_opener::reveal_item_in_dir(&arq); Ok(json!(arq.file_name().unwrap_or_default().to_string_lossy()))
         }
         "baixar" => { use tauri_plugin_opener::OpenerExt; app.opener().open_url(nucleo::atualizacao::PAGINA, None::<&str>).map_err(|e| e.to_string())?; Ok(Value::Null) }
+        #[cfg(mobile)]
+        "baixarApp" => { nucleo::atualizacao::baixar_app(&app.path().app_cache_dir().map_err(|e| e.to_string())?.join("atualizar").join("AstralisNexus.apk"))?; Ok(json!({})) }
+        #[cfg(mobile)]
+        "chegou" => Ok(json!(nucleo::atualizacao::CHEGOU.load(std::sync::atomic::Ordering::Relaxed))),
         #[cfg(windows)]
         "instalar" => {
             let n = trancar(&estado.0).nova().ok_or("Procure a atualização de novo.")?; nucleo::atualizacao::instalar(&n)?; trancar(&estado.0).salvar_pendente();

@@ -99,9 +99,14 @@ pub fn status(p: &Personagem, r: &Regras, nivel: i32) -> Status {
         maestria: 5.0 + n + soma('I') + set(6) + b[3], defesa: 5.0 + n + soma('G') + set(2) + b[4], desvio: 0.05 + soma('F') + set(5), dano_critico: 0.5 + set(8) + b[5] }
 }
 /// bônus temporários, na ordem do quadro Status
-pub fn bonus(p: &Personagem) -> [f64; 7] { [p.bonus_ataque, p.bonus_precisao, p.bonus_critico, p.bonus_maestria, p.bonus_defesa, p.bonus_desvio, p.bonus_dano_critico] }
+/// os temporários, o Gelo Sólido e as passivas da arma; nada disso passa para o Memosprite
+pub fn bonus(p: &Personagem) -> [f64; 7] { let mut b = [p.bonus_ataque, p.bonus_precisao, p.bonus_critico, p.bonus_maestria, p.bonus_defesa + gelo(p), p.bonus_desvio, p.bonus_dano_critico]; for (x, y) in b.iter_mut().zip(crate::armas::bonus(p)) { *x += y; } b }
+/// Gelo Sólido: a Defesa temporária ativa
+fn gelo(p: &Personagem) -> f64 { if crate::regras::elem(&p.visao) == "Cryo" { p.passiva as f64 } else { 0.0 } }
+/// o que pinta o Status: tudo menos a passiva fixa da arma, que não é temporária
+pub fn bonus_temporario(p: &Personagem) -> [f64; 7] { let mut b = bonus(p); if crate::armas::tipo(&p.arma) != "lanca" { for (x, y) in b.iter_mut().zip(crate::armas::bonus(p)) { *x -= y; if x.abs() < 1e-9 { *x = 0.0; } } } b }
 pub fn com_bonus(s: &Status, p: &Personagem) -> Status {
-    Status { ataque: (s.ataque + p.bonus_ataque).max(0.0), precisao: s.precisao + p.bonus_precisao, critico: s.critico + p.bonus_critico, maestria: (s.maestria + p.bonus_maestria).max(0.0), defesa: (s.defesa + p.bonus_defesa).max(0.0), desvio: s.desvio + p.bonus_desvio, dano_critico: (s.dano_critico + p.bonus_dano_critico).max(0.0), ..s.clone() }
+    let b = bonus(p); Status { ataque: (s.ataque + b[0]).max(0.0), precisao: s.precisao + b[1], critico: s.critico + b[2], maestria: (s.maestria + b[3]).max(0.0), defesa: (s.defesa + b[4]).max(0.0), desvio: s.desvio + b[5], dano_critico: (s.dano_critico + b[6]).max(0.0), ..s.clone() }
 }
 pub fn memosprite(s: &Status) -> Status { Status { vida: s.vida * 3.0, energia: 0.0, ataque: s.ataque * 2.0, precisao: s.precisao / 2.0, maestria: s.maestria * 2.0, defesa: s.defesa * 2.0, desvio: s.desvio / 2.0, ..s.clone() } }
 

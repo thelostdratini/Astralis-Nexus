@@ -4,7 +4,7 @@ use crate::dado::{self, Dado, Golpe, Rolagem};
 use crate::loja::{Anotado, Artefato, Config, Loja, NivelXp, Personagem};
 use crate::regras::{self, Reacao, Regras};
 use crate::textos::{inteiros, margem, mil, nm, nm4};
-use crate::{turnos, atualizacao, poliedro, som, troca, visao};
+use crate::{armas, turnos, atualizacao, poliedro, som, troca, visao, visoes};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -24,6 +24,8 @@ pub struct Mesa {
     pub log: Vec<Linha>, conta: u64, pub avisos: Vec<String>, pub erro_salvar: Option<String>, sujo: Option<Instant>, disco: Disco, hora: String,
     /// como estava antes de "Todos os artefatos": dono, resultado e as peças
     set_antes: Option<(String, [Artefato; 5], [Artefato; 5])>, nova: Option<atualizacao::Nova>, pub celular: bool,
+    /// Espadão: errou o último ataque; `true` quando o Memosprite acertou nele e a reação elemental já entrou
+    errou: Option<bool>,
 }
 
 /// limites e formato de cada campo de número
@@ -54,7 +56,7 @@ impl Mesa {
         if avisos.iter().any(|a| a.starts_with("As regras")) { cfg.regras = None; }
         if lista.is_empty() { lista.push(novo(&r)); } for p in &mut lista { ajustar(p, &r); }
         let i = lista.iter().position(|p| p.id == cfg.ultimo_id).unwrap_or(0);
-        let mut m = Mesa { loja, cfg, r, lista, i, dado: Dado::default(), s: Status::default(), sm: Status::default(), log: Vec::new(), conta: 0, avisos, erro_salvar: None, sujo: None, disco: Disco::default(), hora: String::new(), set_antes: None, nova: None, celular };
+        let mut m = Mesa { loja, cfg, r, lista, i, dado: Dado::default(), s: Status::default(), sm: Status::default(), log: Vec::new(), conta: 0, avisos, erro_salvar: None, sujo: None, disco: Disco::default(), hora: String::new(), set_antes: None, nova: None, errou: None, celular };
         m.calcular(); Ok(m)
     }
     pub fn p(&self) -> &Personagem { &self.lista[self.i] }
@@ -101,7 +103,7 @@ impl Mesa {
         const B: Campo = campo(-9999.0, 99999.0); const BP: Campo = pct(-1.0, 5.0);
         Some(match n {
             "atributo" => (int(1.0, 40.0), *p.atributos.get(k)? as f64), "atri" => (campo(0.0, 9999.0), p.atri),
-            "alvoDesvio" => (pct(0.0, 1.0), p.alvo_desvio), "alvoVida" => (int(0.0, 9999999.0), p.alvo_vida as f64), "alvoVidaMax" => (int(0.0, 9999999.0), p.alvo_vida_max as f64),
+            "alvoDesvio" => (pct(0.0, 1.0), p.alvo_desvio), "alvoVida" => (int(0.0, 9999999.0), p.alvo_vida as f64), "alvoVidaMax" => (int(0.0, 9999999.0), p.alvo_vida_max as f64), "alvoDefesa" => (int(0.0, 999999.0), p.alvo_defesa as f64),
             "bonusAtaque" => (B, p.bonus_ataque), "bonusMaestria" => (B, p.bonus_maestria), "bonusDefesa" => (B, p.bonus_defesa),
             "bonusPrecisao" => (BP, p.bonus_precisao), "bonusCritico" => (BP, p.bonus_critico), "bonusDesvio" => (BP, p.bonus_desvio), "bonusDanoCritico" => (BP, p.bonus_dano_critico), "bonusDano" => (BP, p.bonus_dano),
             "artTotal" => (int(0.0, 9999.0), p.artefatos.get(k)?.total as f64), "itemQtd" => (int(0.0, 999999.0), p.itens.iter().find(|x| x.num == k)?.quantidade as f64), "pontosIniciais" => (int(0.0, 1000.0), self.cfg.pontos_iniciais as f64),
@@ -112,7 +114,7 @@ impl Mesa {
     fn gravar_numero(&mut self, nome: &str, v: f64) {
         let (n, k) = match nome.split_once('.') { Some((n, k)) => (n, k.parse::<usize>().unwrap_or(0)), None => (nome, 0) }; let i = v as i32;
         match n { "pontosIniciais" => self.cfg.pontos_iniciais = i, "nivelXp" => self.cfg.niveis[k].xp = i, "nivelPontos" => self.cfg.niveis[k].pontos = i, _ => { let p = self.pm(); match n {
-            "atributo" => p.atributos[k] = i, "atri" => p.atri = v, "alvoDesvio" => p.alvo_desvio = v, "alvoVida" => { p.alvo_vida = i; p.alvo_vida_max = if p.alvo_efeitos.is_empty() { i } else { p.alvo_vida_max.max(i) }; } "alvoVidaMax" => p.alvo_vida_max = i, "artTotal" => p.artefatos[k].total = i, "itemQtd" => if let Some(x) = p.itens.iter_mut().find(|x| x.num == k) { x.quantidade = i },
+            "atributo" => p.atributos[k] = i, "atri" => p.atri = v, "alvoDesvio" => p.alvo_desvio = v, "alvoVida" => { p.alvo_vida = i; p.alvo_vida_max = if p.alvo_efeitos.is_empty() { i } else { p.alvo_vida_max.max(i) }; } "alvoVidaMax" => p.alvo_vida_max = i, "alvoDefesa" => p.alvo_defesa = i, "artTotal" => p.artefatos[k].total = i, "itemQtd" => if let Some(x) = p.itens.iter_mut().find(|x| x.num == k) { x.quantidade = i },
             "bonusAtaque" => p.bonus_ataque = v, "bonusMaestria" => p.bonus_maestria = v, "bonusDefesa" => p.bonus_defesa = v, "bonusPrecisao" => p.bonus_precisao = v, "bonusCritico" => p.bonus_critico = v, "bonusDesvio" => p.bonus_desvio = v, "bonusDanoCritico" => p.bonus_dano_critico = v, "bonusDano" => p.bonus_dano = v, _ => {} } } }
         self.mudou();
     }
@@ -137,58 +139,156 @@ impl Mesa {
         let vale = match nome { "arma" => ok(&r.armas), "classe" => ok(&r.classes), "visao" => ok(&r.visoes), "rank" => ok(&r.ranks), "sexo" => ["Masculino", "Feminino"].contains(&v), "alvoElemento" => v == "Nenhum" || ok(&r.elementos), "tipoDano" => calc::TIPOS_DANO.contains(&v), _ => false };
         if !vale { return Err("Essa opção não existe.".into()); }
         let da_arma = r.status_arma.get(&self.p().arma).is_some_and(|x| x == v); let p = self.pm(); let v = v.to_string();
-        match nome { "arma" => { if p.arma != v { p.arma = v; p.status_dano.clear(); } } "classe" => p.classe = v, "visao" => p.visao = v, "rank" => p.rank = v, "sexo" => p.sexo = v, "alvoElemento" => p.alvo_elemento = if v == "Nenhum" { String::new() } else { v }, _ => p.status_dano = if da_arma { String::new() } else { v } }
+        match nome { "arma" => { if p.arma != v { p.arma = v; p.status_dano.clear(); p.arma_seguidos = 0; p.arma_fora = false; } } "classe" => p.classe = v, "visao" => { if p.visao != v { p.passiva = 0; p.visao_carga = 0; p.elemento_proprio.clear(); } p.visao = v } "rank" => p.rank = v, "sexo" => p.sexo = v, "alvoElemento" => p.alvo_elemento = if v == "Nenhum" { String::new() } else { v }, _ => p.status_dano = if da_arma { String::new() } else { v } }
         self.mudou(); Ok(())
     }
 
     // ---- combate
-    fn atacar(&mut self) -> Value {
+    /// o dano físico usa o mesmo atributo da arma: Ataque, Maestria Elemental ou os dois, vezes o Rank
+    pub fn fisico(&self) -> (i32, String) { let v = arred(self.s.base() * self.escala()); (v, format!("{v} de {}", match self.s.status_dano.as_str() { "Maestria Elemental e Ataque" => "Ataque e Maestria Elemental", "" => "atributo da arma", x => x })) }
+    /// `modo`: "" é o ataque comum; "especial", o ataque carregado da arma; "reacao", o Espadão transformando o erro em acerto
+    fn atacar(&mut self, modo: &str) -> Result<Value, String> {
+        let tipo = armas::tipo(&self.p().arma); let especial = if modo == "especial" { Some(armas::especial(tipo).ok_or("Essa arma não tem ataque especial.")?) } else { None };
+        // o que a reação elemental deixa no alvo entra uma vez por rodada: se o Memosprite já acertou nesta, a reação do Espadão não repete
+        let reage = modo == "reacao"; let ja_entrou = if reage { self.errou.take().ok_or("Só dá para usar depois de errar um ataque.")? } else { self.errou = None; false };
         let p = self.lista[self.i].clone(); let esc = self.escala(); let re = self.reacao().cloned(); let (nome, memo) = (Self::nome_de(&p), self.nome_memo());
-        let g = self.dado.atacar(&self.s, &calc::dados_arma(&p), esc, p.alvo_desvio, p.bonus_dano, re.as_ref().map(|x| (x, self.s.maestria)), false);
-        let h = (self.tem_memo() && p.memo_ataca && self.vida_memo() > 0).then(|| self.dado.atacar(&self.sm, &calc::dados_memo(&p), esc, p.alvo_desvio, 0.0, re.as_ref().map(|x| (x, self.s.maestria)), g.acertou));
+        let visao = regras::elem(&p.visao); let mut notas: Vec<String> = Vec::new(); let mut soltos: Vec<Value> = Vec::new();
+        // Carregado: as marcas separadas valem neste ataque, acertando ou não
+        let mut s = self.s.clone(); s.precisao += self.acerto_marcas(); for c in self.pm().alvo_efeitos.iter_mut().filter(|c| c.e("marcas")) { c.fixo = 0; } self.pm().alvo_efeitos.retain(|c| !c.e("marcas") || c.guardado > 0);
+        let partes = especial.as_ref().map(|e| e.partes(&self.s)); let fixo = partes.map_or(arred(self.s.base() * esc), |(a, b)| a + b);
+        let mut g = self.dado.atacar(&s, &calc::dados_arma(&p), fixo, if reage { 0.0 } else { p.alvo_desvio }, p.bonus_dano, re.as_ref().map(|x| (x, self.s.maestria)), reage, reage);
+        if let (Some(e), Some((a, b))) = (&especial, partes) { g.especial = format!("{}: {}{b} de Maestria, sem o Rank", e.nome, if a > 0 { format!("{a} de Ataque + ") } else { String::new() }); if tipo == "arco" && g.acertou { g.especial_elemental = arred(b as f64 * if g.critico { g.mult_critico } else { 1.0 } * g.mult_bonus); } }
+        let mut h = (!reage && self.tem_memo() && p.memo_ataca && self.vida_memo() > 0).then(|| self.dado.atacar(&self.sm, &calc::dados_memo(&p), arred(self.sm.base() * esc), p.alvo_desvio, 0.0, re.as_ref().map(|x| (x, self.s.maestria)), g.acertou, false));
+        if tipo == "espadao" && !g.acertou { self.errou = Some(h.as_ref().is_some_and(|h| h.acertou)); }
+        // Sequência Implacável: conta os acertos seguidos no mesmo alvo
+        if tipo == "lanca" { let p = self.pm(); p.arma_seguidos = if g.acertou { (p.arma_seguidos + 1).min(armas::SEQUENCIA_MAX) } else { 0 }; }
+        // Estilhaçar: o primeiro que acerta quebra o congelamento de uma rodada anterior
+        if let Some(x) = if g.acertou { Some(&mut g) } else { h.as_mut().filter(|h| h.acertou) } { for c in p.alvo_efeitos.iter().filter(|c| !c.quebra.is_empty()) { let r = self.dado.avaliar(&c.quebra, 0.0); x.quebras.push((c.nome.clone(), r, self.fisico().0)); } self.pm().alvo_efeitos.retain(|c| c.quebra.is_empty()); }
+        // Aceleração: aumenta só o ataque de quem aplicou. É o usuário; o Memosprite, apenas quando o usuário errou
+        if let Some(n) = re.as_ref().map(turnos::aumento).filter(|_| !ja_entrou) { if g.acertou { g.aumento = n; } else if let Some(h) = h.as_mut().filter(|h| h.acertou) { h.aumento = n; } }
+        // efeito da Visão no dano: é de quem tem a Visão, então não vale para o Memosprite
+        let arma = visoes::arma_elemental(&p.arma); let mut ganha = match re.as_ref() { Some(x) => visoes::marcas(x), None if visao == "Electro" => 1, None => 0 };
+        if g.acertou { match visao.as_str() {
+            "Cryo" | "Geo" if p.passiva > 0 => if let Some(r) = visoes::fisico(&g, &visao, arma, &mut self.dado) { g.extras.push(("Dano Físico".into(), r, 0)); },
+            "Dendro" => { let n = visoes::metade_maestria(self.s.maestria); if n > 0 && (arma || g.especial_elemental > 0 || re.as_ref().is_some_and(|x| x.dano != "-")) { g.extras.push(("Afinidade Elemental".into(), Rolagem::default(), n)); } }
+            "Electro" => { let tem = p.alvo_efeitos.iter().find(|c| c.e("marcas")).map_or(0, |c| c.guardado); let ja = tem < visoes::LIMITE && re.as_ref().is_some_and(visoes::descarga_ja) && tem + ganha >= visoes::LIMITE; let n = visoes::elemental(&g, &visao, arma) + g.especial_elemental;
+                if n > 0 && (ja || tem >= visoes::LIMITE) { g.extras.push(("Dano Elétrico em dobro".into(), Rolagem::default(), n)); self.pm().alvo_efeitos.retain(|c| !c.e("marcas")); if ja { ganha = 0; } } }
+            _ => {} } }
+        // a Defesa do alvo, com a Divergência já descontada; Dano de Ruptura ignora a que houver
+        let (defesa, ruptura) = (self.defesa_alvo(), p.alvo_efeitos.iter().any(|c| c.e("ruptura") || c.e("ruptura_ataques"))); let adiada = re.as_ref().is_some_and(turnos::guarda);
+        for x in [Some(&mut g), h.as_mut()].into_iter().flatten().filter(|x| x.acertou) { x.adiada = adiada; x.defesa = if ruptura { defesa.min(0) } else { defesa }; }
+        let guardado = if adiada { [Some(&g), h.as_ref()].into_iter().flatten().filter(|x| x.acertou).map(|x| if x.metade { arred(x.dano_reacao.total as f64 / 2.0) } else { x.dano_reacao.total }).sum() } else { 0 };
+        for c in self.pm().alvo_efeitos.iter_mut().filter(|c| c.e("ruptura_ataques")) { c.turnos -= 1; } self.pm().alvo_efeitos.retain(|c| c.turnos > 0);
         let mut linhas = vec![json!({"nome": if h.is_some() { nome.as_str() } else { "" }, "grupos": self.etapas(&g)})]; let mut placas = vec![self.mostrar(&nome, &g)]; let mut total = if g.acertou { g.soma() } else { 0 };
         if let Some(h) = &h { linhas.push(json!({"nome": memo, "grupos": self.etapas(h)})); placas.push(self.mostrar(&memo, h)); total += if h.acertou { h.soma() } else { 0 }; }
+        let alvo; let nivel = self.s.nivel; let acertou = !ja_entrou && (g.acertou || h.as_ref().is_some_and(|h| h.acertou)); let vivo_antes = p.alvo_vida > 0;
         // o que a reação causa nos turnos seguintes entra uma vez por rodada, venha do usuário ou do Memosprite, sempre com a Maestria do usuário
-        if let Some(x) = re.as_ref().filter(|_| g.acertou || h.as_ref().is_some_and(|h| h.acertou)) { let novos = turnos::deixa(x, &self.r.reacoes, self.s.maestria); turnos::juntar(&mut self.pm().alvo_efeitos, novos); }
-        let alvo = self.ferir_alvo(total);
-        self.mudou(); json!({"linhas": linhas, "placas": placas, "alvo": alvo})
+        if let Some(x) = re.as_ref().filter(|_| acertou || (ja_entrou && guardado > 0)) {
+            // o dano deste ataque sai antes: a Divergência e o acúmulo só valem a partir do próximo
+            let vivo = p.alvo_vida > 0; alvo = self.ferir_alvo(total); let caiu = vivo && self.p().alvo_vida == 0;
+            let mut novos = turnos::deixa(x, &self.r.reacoes, self.s.maestria, self.s.nivel, guardado); if caiu { novos.retain(|c| c.fica()); } turnos::juntar(&mut self.pm().alvo_efeitos, novos);
+        } else { alvo = self.ferir_alvo(total); }
+        // o efeito da Visão no alvo também entra uma vez por rodada, depois do dano
+        if acertou {
+            let de_pe = !(vivo_antes && self.p().alvo_vida == 0); let mut novos: Vec<turnos::Continuo> = Vec::new(); let mut impede = re.as_ref().and_then(visoes::impede);
+            if re.is_none() && visao == "Quantum" { novos.push(turnos::Continuo { nome: "Divergência".into(), elemento: visao.clone(), tipo: "divergencia".into(), turnos: 2, fixo: 25 * nivel, ..Default::default() }); }
+            if visao == "Imaginário" { let q = self.p().visao_carga; if q >= visoes::ENERGIA_IMPEDIMENTO { impede = impede.or(Some("1d2 + 1".into())); self.pm().visao_carga = 0; } else { self.pm().visao_carga = q + 1; } }
+            if de_pe { if re.is_none() && visao == "Pyro" { self.acumular("Queimado", "queimado", "Pyro", 1); } if ganha > 0 { self.acumular("Carregado", "marcas", "Electro", ganha); }
+                if let Some(e) = impede { let r = self.dado.avaliar(&e, 0.0); notas.push(format!("Impedimento: {} = {}. O alvo não pode agir por {} turnos.", r.texto, r.total, r.total)); if !r.dados.is_empty() { soltos.push(self.grupo_de("Impedimento", &r, "Imaginário")); } novos.push(turnos::Continuo { nome: "Impedimento".into(), elemento: "Imaginário".into(), tipo: "impedimento".into(), turnos: r.total, ..Default::default() }); }
+                turnos::juntar(&mut self.pm().alvo_efeitos, novos); }
+            if visao == "Anemo" && visoes::natural(&p.alvo_elemento) { let l: Vec<&str> = p.alvo_efeitos.iter().filter(|c| !c.fica()).map(|c| c.nome.as_str()).collect(); notas.push(format!("Espalhar: {} passa para todos ao redor do alvo{}.", p.alvo_elemento, if l.is_empty() { String::new() } else { format!(", com {}", l.join(", ")) })); }
+            if re.as_ref().is_some_and(visoes::inunda) { let (n, gr) = self.inundar(); notas.push(n); soltos.push(gr); }
+        }
+        if tipo == "combate" && g.acertou && !p.arma_fora { let n = arred(g.total as f64 * 0.25); notas.push(format!("Inimigos próximos: {n} de dano em cada um (25% de {}).", g.total)); }
+        if modo == "especial" { notas.push(match tipo { "arco" => "Ataque Extremo: seu turno acaba aqui.", "conducao" => "Descarga Elemental: vale para todos os inimigos na área.", _ => "" }.into()); notas.retain(|n| !n.is_empty()); }
+        if tipo == "lanca" && self.p().alvo_vida == 0 && vivo_antes { self.pm().arma_seguidos = 0; }
+        if !soltos.is_empty() { linhas.push(json!({"nome": if h.is_some() { "Efeitos" } else { "" }, "grupos": soltos})); } for n in &notas { let (t, d) = n.split_once(": ").unwrap_or((n, "")); self.anotar(t.into(), d.into()); }
+        self.mudou(); Ok(json!({"linhas": linhas, "placas": placas, "alvo": alvo, "notas": notas}))
+    }
+    /// o EXP que dá para gastar sem voltar de nível
+    pub fn exp_livre(&self) -> i32 { let piso = self.cfg.niveis.iter().filter(|x| x.nivel == self.s.nivel).map(|x| x.xp).max().unwrap_or(0).max(0); (self.p().xp - piso).max(0) }
+    pub fn agilidade_texto(&self) -> String { let a = self.p().agilidade; let n = a / armas::RANKS; if a >= armas::AGILIDADE_MAX { format!("Nível {n}, o máximo") } else { format!("Nível {n}, rank {} de {}", a % armas::RANKS, armas::RANKS) } }
+    pub fn pode_reagir(&self) -> bool { self.errou.is_some() && armas::tipo(&self.p().arma) == "espadao" }
+    /// +2% de Acerto por marca separada para o próximo ataque
+    pub fn acerto_marcas(&self) -> f64 { self.p().alvo_efeitos.iter().filter(|c| c.e("marcas")).map(|c| c.fixo as f64 * visoes::ACERTO_MARCA).sum() }
+    /// Queimado e Carregado: soma até o limite de 6
+    fn acumular(&mut self, nome: &str, tipo: &str, elemento: &str, n: i32) {
+        let l = &mut self.pm().alvo_efeitos; let i = l.iter().position(|c| c.e(tipo)).unwrap_or_else(|| { l.push(turnos::Continuo { nome: nome.into(), elemento: elemento.into(), tipo: tipo.into(), turnos: 1, ..Default::default() }); l.len() - 1 });
+        l[i].guardado = (l[i].guardado + n).min(visoes::LIMITE); if tipo == "queimado" { l[i].dados = format!("{}d6", l[i].guardado); }
+    }
+    fn grupo_de(&self, nome: &str, r: &Rolagem, elemento: &str) -> Value { json!({"nome": nome, "fase": 3, "total": r.dados.len(), "pecas": r.dados.iter().take(12).map(|(f, v, _)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": calc::cor_elemento(elemento), "elementar": true})).collect::<Vec<_>>()}) }
+    fn inundar(&mut self) -> (String, Value) { let n = self.s.nivel; let r = self.dado.avaliar("3d6", 0.0); (format!("Inundar: {} × {n} do nível = {}. Cure um aliado à sua escolha.", r.texto, r.total * n), self.grupo_de("Inundar", &r, "Hydro")) }
+    /// Gelo Sólido (Defesa temporária) e Estruturado (HP temporário): 2d6 × nível, até o fim do combate
+    fn ativar_visao(&mut self) -> Result<Value, String> {
+        let e = regras::elem(&self.p().visao); if e != "Cryo" && e != "Geo" { return Err("Essa Visão não tem o que ativar.".into()); } let nome = visoes::efeito(&e).map_or("", |x| x.0); let n = self.s.nivel; let r = self.dado.avaliar("2d6", 0.0); let v = r.total * n; self.aplicar_em_si(); let p = self.pm(); p.passiva = v; p.passiva_total = v;
+        let t = format!("{} × {n} do nível = {v} de {}", r.texto, if e == "Cryo" { "Defesa temporária" } else { "HP temporário" }); self.anotar(nome.into(), t.clone()); self.mudou();
+        Ok(json!({"linhas": [{"nome": "", "grupos": [self.grupo_de(nome, &r, &e)]}], "placas": [{"titulo": nome, "dano": format!("+{v}"), "cor": "#2F3A5A", "texto": t, "margem": "", "acertou": true}], "alvo": null}))
+    }
+    /// Cryo e Geo também aplicam o elemento em quem usa a habilidade
+    fn aplicar_em_si(&mut self) { let e = regras::elem(&self.p().visao); if e == "Cryo" || e == "Geo" { self.pm().elemento_proprio = e; } }
+    /// o que a Visão está fazendo agora
+    pub fn estado_visao(&self) -> String {
+        let p = self.p(); match regras::elem(&p.visao).as_str() {
+            "Cryo" if p.passiva > 0 => format!("Ativo: +{} de Defesa", p.passiva), "Geo" if p.passiva > 0 => format!("Ativo: {} de {} de HP temporário", p.passiva, p.passiva_total),
+            "Imaginário" => if p.visao_carga >= visoes::ENERGIA_IMPEDIMENTO { "Energia cheia: o próximo ataque que acertar aplica Impedimento".into() } else { format!("Energia: {} de {}", p.visao_carga, visoes::ENERGIA_IMPEDIMENTO) },
+            "Hydro" => format!("Habilidades usadas: {} de {}", p.visao_carga, visoes::HABILIDADES_INUNDAR), "Dendro" => format!("+{} no dano elemental", visoes::metade_maestria(self.s.maestria)), "Quantum" => format!("−{} de Defesa", 25 * self.s.nivel), _ => String::new() }
     }
     /// tira da Vida do alvo, se ela estiver sendo acompanhada; quando ele cai, os efeitos acabam
     fn ferir_alvo(&mut self, dano: i32) -> Value {
-        let p = self.pm(); if p.alvo_vida <= 0 || dano <= 0 { return Value::Null; }
-        p.alvo_vida = (p.alvo_vida - dano).max(0); if p.alvo_vida == 0 { p.alvo_efeitos.clear(); return json!("O alvo caiu."); } json!(format!("Vida do alvo: {}", p.alvo_vida))
+        let p = self.pm(); if let Some(c) = p.alvo_efeitos.iter_mut().find(|c| c.e("acumulo") && dano > 0) { c.guardado += dano; return json!(format!("{}: {dano} de dano guardados, {} no total", c.nome, c.guardado)); }
+        if p.alvo_vida <= 0 || dano <= 0 { return Value::Null; }
+        p.alvo_vida = (p.alvo_vida - dano).max(0); if p.alvo_vida == 0 { p.alvo_efeitos.retain(|c| c.fica()); return json!("O alvo caiu."); } json!(format!("Vida do alvo: {}", p.alvo_vida))
     }
+    /// a Defesa do alvo agora: a que foi preenchida, com os efeitos. Pode ficar negativa
+    pub fn defesa_alvo(&self) -> i32 { let p = self.p(); let tira: i32 = p.alvo_efeitos.iter().filter(|c| c.e("divergencia")).map(|c| c.fixo).sum(); (if p.alvo_efeitos.iter().any(|c| c.e("metade")) { arred(p.alvo_defesa as f64 / 2.0) } else { p.alvo_defesa }) - tira }
     /// fim do turno (Queimadura e parecidos) e começo do próximo (Parasita Dimensional): rola, tira da Vida do alvo e conta um turno
     fn passar_turno(&mut self) -> Result<Value, String> {
-        let mut l = self.p().alvo_efeitos.clone(); if l.is_empty() { return Err("O alvo não tem efeitos.".into()); } l.sort_by_key(|c| c.no_inicio());
+        let mut l = self.p().alvo_efeitos.clone(); if l.is_empty() { return Err("O alvo não tem efeitos.".into()); } l.retain(|c| !c.e("ruptura_ataques") && !c.e("marcas")); l.sort_by_key(|c| (!c.fica(), c.ordem())); // o que é da área conta o turno mesmo se o alvo cair
         let (mut grupos, mut placas, mut alvo) = (Vec::new(), Vec::new(), Value::Null);
-        for c in l {
-            let quando = if c.no_inicio() { "início do turno" } else { "fim do turno" }; let (maxima, atual) = (self.p().alvo_vida_max, self.p().alvo_vida); let (dano, mut texto);
-            if c.vida > 0 {
+        for mut c in l {
+            if let Some(x) = self.p().alvo_efeitos.iter().find(|x| x.nome == c.nome) { c.guardado = x.guardado; } // pode ter crescido neste mesmo turno
+            let quando = if c.e("adiado") { "início do turno do inimigo" } else if c.no_inicio() { "início do turno" } else { "fim do turno" }; let (maxima, atual) = (self.p().alvo_vida_max, self.p().alvo_vida); let (dano, mut texto);
+            if c.e("adiado") { dano = c.guardado; texto = format!("{dano} de dano guardado.\n{}.", turnos::Continuo::irredutivel()); }
+            else if c.e("acumulo") { if c.turnos > 1 { dano = 0; texto = format!("{} de dano guardado até agora.", c.guardado); } else { dano = c.guardado * c.fixo.max(1); texto = format!("{} de dano guardado{}.\n{}.", c.guardado, if c.fixo > 1 { format!(" × {} = {dano}", c.fixo) } else { String::new() }, turnos::Continuo::irredutivel()); } }
+            else if !c.tipo.is_empty() && !c.e("queimado") { dano = 0; texto = format!("{}.", c.descricao("")); }
+            else if c.terreno { dano = 0; texto = "Vale para todos os inimigos na área.".to_string(); } else if !c.quebra.is_empty() {
+                if c.novo { if let Some(x) = self.pm().alvo_efeitos.iter_mut().find(|x| x.nome == c.nome) { x.novo = false; } continue; }
+                dano = 0; texto = "O alvo não foi atacado.".to_string();
+            } else if c.vida > 0 {
                 dano = calc::arred(maxima as f64 * c.vida as f64 / 100.0); texto = if maxima > 0 { format!("{}% de {maxima} de Vida Máxima = {dano}", c.vida) } else { "Sem dano: preencha a Vida máxima do alvo.".into() };
                 let feito = if atual > 0 { dano.min(atual) } else { dano }; let cura = calc::arred(feito as f64 / 2.0).min(self.p().vida_perdida).max(0); if maxima > 0 { self.pm().vida_perdida -= cura; texto += &format!("\nVocê recuperou {cura} de Vida."); }
             } else {
                 let r = self.dado.avaliar(&c.dados, 0.0); dano = r.total + c.fixo; texto = if c.fixo > 0 { format!("{} + {} de Maestria = {dano}", r.texto, c.fixo) } else { format!("{} = {dano}", r.texto) };
                 let pc: Vec<Value> = r.dados.iter().take(12).map(|(f, v, _)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": calc::cor_elemento(&c.elemento), "elementar": true})).collect(); grupos.push(json!({"nome": c.nome, "fase": 2, "total": r.dados.len(), "pecas": pc}));
             }
-            let resta = c.turnos - 1; { let p = self.pm(); if let Some(x) = p.alvo_efeitos.iter_mut().find(|x| x.nome == c.nome) { x.turnos = resta; } p.alvo_efeitos.retain(|x| x.turnos > 0); }
-            texto += &match resta { 0 => "\nO efeito acabou.".to_string(), 1 => "\nFalta 1 turno.".into(), n => format!("\nFaltam {n} turnos.") };
+            let resta = if c.sem_fim() { c.turnos } else { c.turnos - 1 }; { let p = self.pm(); if let Some(x) = p.alvo_efeitos.iter_mut().find(|x| x.nome == c.nome) { x.turnos = resta; } p.alvo_efeitos.retain(|x| x.turnos > 0); }
+            texto += &match resta { _ if c.sem_fim() => "\nContinua até o fim do combate.".to_string(), 0 if !c.quebra.is_empty() => "\nO efeito acabou sem quebrar.".to_string(), 0 => "\nO efeito acabou.".to_string(), 1 => "\nFalta 1 turno.".into(), n => format!("\nFaltam {n} turnos.") };
             let t = format!("{}: {quando}", c.nome); self.anotar(t.clone(), texto.replace('\n', "   •   ")); placas.push(json!({"titulo": t, "dano": if dano > 0 { format!("{dano} de dano") } else { String::new() }, "cor": "#35508C", "texto": texto, "margem": "", "acertou": true}));
             let a = self.ferir_alvo(dano); if !a.is_null() { alvo = a; } if atual > 0 && self.p().alvo_vida == 0 { break; }
         }
+        if placas.is_empty() { alvo = json!("O turno passou."); }
         self.mudou(); Ok(json!({"linhas": [{"nome": "", "grupos": grupos}], "placas": placas, "alvo": alvo}))
+    }
+    /// Terreno difícil: o inimigo rola o acerto duas vezes e fica com a maior. Quanto maior, pior: só acerta quem tira até a própria chance
+    fn acerto_inimigo(&mut self) -> Result<Value, String> {
+        if !self.p().alvo_efeitos.iter().any(|c| c.terreno) { return Err("Não há terreno difícil.".into()); }
+        let (a, b) = ((self.dado.rolar)(100), (self.dado.rolar)(100)); let maior = a.max(b); let t = "Acerto do inimigo".to_string(); let d = format!("Terreno difícil: tirou {a} e {b}. Vale a maior: {maior}.\nO inimigo acerta se a chance de acerto dele for {maior}% ou mais."); self.anotar(format!("{t}: {maior}"), d.replace('\n', "   •   "));
+        let peca = |v: i32, vale: bool| json!({"faces": 100, "valor": 0, "final": v.to_string(), "cor": if vale { "#C2622D" } else { "#8C8780" }, "base": "#35508C"});
+        Ok(json!({"linhas": [{"nome": "", "grupos": [{"nome": "Acerto do inimigo", "fase": 0, "total": 2, "pecas": [peca(a, a >= b), peca(b, b > a)]}]}], "placas": [{"titulo": t, "dano": format!("Tirou {maior}"), "cor": "#2F3A5A", "texto": d, "margem": "", "acertou": true}], "alvo": null}))
     }
     fn etapas(&self, g: &Golpe) -> Vec<Value> {
         let mut r = Vec::new(); let cem = |nome: &str, fase: i32, n: i32, cor: Option<&str>| json!({"nome": nome, "fase": fase, "total": 1, "pecas": [{"faces": 100, "valor": 0, "final": n.to_string(), "cor": cor, "base": "#35508C"}]});
         if g.rolou_desvio { r.push(cem("Desvio", -1, inteiros(g.dado_desvio, g.desvio, g.desviou).0, Some(if g.desviou { "#2F8F8A" } else { "#8C8780" }))); }
         if !g.automatico { r.push(cem("Acerto", 0, inteiros(g.dado_acerto, g.chance, g.acertou).0, Some(if g.acertou { "#4E8A3E" } else { "#8C8780" }))); }
         if !g.acertou { return r; }
-        r.push(cem("Crítico", 1, inteiros(g.dado_critico, g.chance_critico, g.critico).0, if g.critico { Some("#C2622D") } else { None }));
+        if !g.metade { r.push(cem("Crítico", 1, inteiros(g.dado_critico, g.chance_critico, g.critico).0, if g.critico { Some("#C2622D") } else { None })); }
         if !g.dano.dados.is_empty() { r.push(json!({"nome": "Dano", "fase": 2, "total": g.dano.dados.len(), "pecas": comuns(&g.dano)})); }
         if let Some(x) = &g.reacao { if !g.dano_reacao.dados.is_empty() {
             let pc: Vec<Value> = g.dano_reacao.dados.iter().take(12).map(|(f, v, t)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": calc::cor_reacao(t, x, &self.r.elementos), "elementar": true})).collect();
             r.push(json!({"nome": x.nome, "fase": 2, "total": g.dano_reacao.dados.len(), "pecas": pc}));
         } }
+        for (nome, q, _) in g.extras.iter().filter(|x| !x.1.dados.is_empty()) { r.push(json!({"nome": nome, "fase": 2, "total": q.dados.len(), "pecas": q.dados.iter().take(12).map(|(f, v, _)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": "#5F6B7A", "elementar": true})).collect::<Vec<_>>()})); }
+        for (_, q, _) in &g.quebras { r.push(json!({"nome": "Estilhaçar", "fase": 2, "total": q.dados.len(), "pecas": q.dados.iter().take(12).map(|(f, v, _)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": "#5F6B7A", "elementar": true})).collect::<Vec<_>>()})); }
         r
     }
     /// monta o quadro do resultado e anota no Registro
@@ -198,11 +298,18 @@ impl Mesa {
         d += &if g.automatico { "1ª rolagem (acerto): automática".to_string() } else { format!("1ª rolagem (acerto): tirou {}, precisava de {} ou menos", ia.0, ia.1) };
         let mg = if g.automatico { String::new() } else { margem(ia.0, ia.1, g.acertou) }; let no_log = |d: &str| (if mg.is_empty() { d.to_string() } else { format!("{d}\n{mg}") }).replace('\n', "   •   ");
         if !g.acertou { let t = format!("{quem} errou"); self.anotar(t.clone(), no_log(&d)); return json!({"titulo": t, "dano": "", "cor": "#8C8780", "texto": d, "margem": mg, "acertou": false}); }
-        d += &format!("\n2ª rolagem (crítico): tirou {}, precisava de {} ou menos. {}\nDano: {} + {} = {}", ic.0, ic.1, if g.critico { "Crítico!" } else { "Não foi crítico." }, g.dano.texto, g.fixo, g.dano.total + g.fixo);
-        if g.critico { d += &format!(" × {} do crítico", nm(g.mult_critico)); } if g.mult_bonus != 1.0 { d += &format!(" × {} do bônus", nm(g.mult_bonus)); } if g.critico || g.mult_bonus != 1.0 { d += &format!(" = {}", g.total); }
+        d += &if g.metade { "\nReação do Espadão: o erro virou acerto, sem crítico".to_string() } else { format!("\n2ª rolagem (crítico): tirou {}, precisava de {} ou menos. {}", ic.0, ic.1, if g.critico { "Crítico!" } else { "Não foi crítico." }) };
+        if !g.especial.is_empty() { d += &format!("\n{}", g.especial); }
+        d += &format!("\nDano: {} + {} = {}", g.dano.texto, g.fixo, g.dano.total + g.fixo);
+        let ficha = self.p().alvo_defesa; if g.critico { d += &format!(" × {} do crítico", nm(g.mult_critico)); } if g.mult_bonus != 1.0 { d += &format!(" × {} do bônus", nm(g.mult_bonus)); } if g.critico || g.mult_bonus != 1.0 { d += &format!(" = {}", g.total); }
         if let Some(x) = &g.reacao { d += &if x.dano == "-" { format!("\n{}: sem dano, só o efeito", x.nome) } else { format!("\n{}: {} = {}", x.nome, g.dano_reacao.texto, g.dano_reacao.total) }; }
+        for (nome, q, fixo) in &g.quebras { d += &format!("\nEstilhaçar: {} + {} = {}. {nome} quebrou.", q.texto, self.fisico().1, q.total + fixo); }
+        for (nome, q, n) in &g.extras { d += &if q.dados.is_empty() { format!("\n{nome}: +{n}") } else { format!("\n{nome}: {} = {}", q.texto, q.total) }; }
         let t = format!("{quem}{}", if g.critico { ": crítico" } else { " acertou" }); self.anotar(format!("{t}, {} de dano", g.soma()), no_log(&d));
-        if g.reacao.as_ref().is_some_and(|x| x.dano != "-") { d += &format!("\nTotal: {} do ataque + {} da reação", g.total, g.dano_reacao.total); }
+        let da_reacao = g.reacao.as_ref().is_some_and(|x| x.dano != "-"); if da_reacao || !g.quebras.is_empty() || !g.extras.is_empty() { d += &format!("\nTotal: {} do ataque", g.total); if da_reacao && g.adiada { d += &format!(", e {} da reação ficam guardados", if g.metade { arred(g.dano_reacao.total as f64 / 2.0) } else { g.dano_reacao.total }); } else if da_reacao { d += &format!(" + {} da reação", g.dano_reacao.total); } if !g.quebras.is_empty() { d += &format!(" + {} do Estilhaçar", g.dano_quebra()); } for (nome, q, n) in &g.extras { d += &format!(" + {} de {nome}", q.total + n); } }
+        if let Some(x) = g.reacao.as_ref().filter(|_| g.aumento > 0) { d += &format!("\n{}: +{}% no dano final, {} × {} = {}", x.nome, g.aumento, g.sem_aumento(), nm(1.0 + g.aumento as f64 / 100.0), g.inteiro()); }
+        if g.metade { d += &format!("\nMetade do dano: {} ÷ 2 = {}", g.inteiro(), g.sem_defesa()); }
+        if g.defesa > 0 { d += &format!("\nDefesa do alvo: {} − {} = {}", g.sem_defesa(), g.defesa, g.soma()); } else if g.defesa < 0 { d += &format!("\nDefesa do alvo em −{}: {} + {} = {}", -g.defesa, g.sem_defesa(), -g.defesa, g.soma()); } else if ficha > 0 { d += "\nIgnorou a Defesa do alvo"; }
         json!({"titulo": t, "dano": format!("{} de dano", g.soma()), "cor": if g.critico { "#C2622D" } else { "#2F3A5A" }, "texto": d, "margem": mg, "acertou": true})
     }
 
@@ -219,12 +326,23 @@ impl Mesa {
             "passo" => { let k = indice(a, "k", 6)?; let d = num(a, "d")?.signum() as i32; let p = self.pm(); p.atributos[k] = lim(p.atributos[k] + d, 1, 40); self.mudou(); }
             "ajuste" => {
                 let n = num(a, "n")?; if n.abs() >= 1_000_000 { return Err("Número grande demais.".into()); } let n = n as i32; let (v, e, m) = (self.s.vida_max(), self.s.energia_max(), self.sm.vida_max()); let p = self.pm();
-                match txt(a, "alvo")? { "vida" => p.vida_perdida = lim(p.vida_perdida - n, 0, v), "energia" => p.energia_gasta = lim(p.energia_gasta - n, 0, e), "memo" => p.memo_vida_perdida = lim(p.memo_vida_perdida - n, 0, m), _ => return Err("Alvo desconhecido.".into()) } self.mudou();
+                match txt(a, "alvo")? { "vida" => { let mut n = n; if n < 0 && p.passiva > 0 && regras::elem(&p.visao) == "Geo" { let tira = p.passiva.min(-n); p.passiva -= tira; n += tira; } p.vida_perdida = lim(p.vida_perdida - n, 0, v) } "energia" => p.energia_gasta = lim(p.energia_gasta - n, 0, e), "memo" => p.memo_vida_perdida = lim(p.memo_vida_perdida - n, 0, m), _ => return Err("Alvo desconhecido.".into()) } self.mudou();
             }
             "encher" => { let p = self.pm(); match txt(a, "alvo")? { "vida" => p.vida_perdida = 0, "energia" => p.energia_gasta = 0, "memo" => p.memo_vida_perdida = 0, _ => return Err("Alvo desconhecido.".into()) } self.mudou(); }
             "zerarBonus" => { let p = self.pm(); p.bonus_ataque = 0.0; p.bonus_precisao = 0.0; p.bonus_critico = 0.0; p.bonus_maestria = 0.0; p.bonus_defesa = 0.0; p.bonus_desvio = 0.0; p.bonus_dano_critico = 0.0; p.bonus_dano = 0.0; self.mudou(); }
             "memoAtaca" => { self.pm().memo_ataca = a["v"].as_bool().unwrap_or(true); self.mudou(); }
-            "atacar" => extra = self.atacar(), "passarTurno" => extra = self.passar_turno()?,
+            "atacar" => extra = self.atacar(match a["modo"].as_str().unwrap_or("") { m @ ("" | "especial" | "reacao") => m, _ => return Err("Ataque desconhecido.".into()) })?,
+            "armaCondicao" => { self.pm().arma_fora = !a["v"].as_bool().unwrap_or(true); self.mudou(); }
+            "trocarAlvo" => { self.pm().arma_seguidos = 0; self.errou = None; self.mudou(); }
+            // Agilidade: gasta só o EXP do nível atual, então nunca faz voltar de nível
+            "agilidade" => {
+                let d = num(a, "d")?.signum() as i32; let livre = self.exp_livre(); let p = self.pm(); if d == 0 || !(0..=armas::AGILIDADE_MAX).contains(&(p.agilidade + d)) { return Err("A Agilidade já está no limite.".into()); }
+                if d > 0 && livre < armas::EXP_RANK { return Err(format!("Faltam {} de EXP no nível atual.", armas::EXP_RANK - livre)); } p.agilidade += d; p.xp = (p.xp - d * armas::EXP_RANK).min(100_000_000); let t = format!("Agilidade: {}", if d > 0 { "gastou 100 de EXP" } else { "devolveu 100 de EXP" }); let x = self.agilidade_texto(); self.anotar(t, x); self.mudou();
+            } "passarTurno" => extra = self.passar_turno()?, "acertoInimigo" => extra = self.acerto_inimigo()?,
+            "ativarVisao" => extra = self.ativar_visao()?, "tirarVisao" => { self.pm().passiva = 0; self.mudou(); } "tirarElemento" => { self.pm().elemento_proprio.clear(); self.mudou(); }
+            // separa marcas para o acerto do próximo ataque, ou devolve
+            "marca" => { let d = num(a, "d")?.signum() as i32; if let Some(c) = self.pm().alvo_efeitos.iter_mut().find(|c| c.e("marcas")) { if (d > 0 && c.guardado > 0) || (d < 0 && c.fixo > 0) { c.guardado -= d; c.fixo += d; } } self.mudou(); }
+            "fimCombate" => { let p = self.pm(); p.alvo_efeitos.clear(); p.arma_seguidos = 0; p.passiva = 0; p.visao_carga = 0; p.elemento_proprio.clear(); self.anotar("Fim do combate".into(), "Os efeitos acabaram.".into()); self.mudou(); }
             "tirarEfeito" => { let n = txt(a, "nome")?.to_string(); self.pm().alvo_efeitos.retain(|c| c.nome != n); self.mudou(); }
             "rolar" => {
                 let e = txt(a, "expr")?.trim().to_string(); if !dado::valido(&e) { return Ok(json!({"ok": false})); } let r = self.dado.avaliar(&e, 0.0); self.anotar(format!("{e} = {}", r.total), r.texto.clone());
@@ -233,7 +351,12 @@ impl Mesa {
             "habilidade" => {
                 let h = self.r.habilidades.get(num(a, "i")? as usize).cloned().ok_or("Habilidade desconhecida.")?; if h.classe != self.p().classe { return Err("Essa habilidade é de outra classe.".into()); } if self.energia() < h.custo { return Err("Sem energia.".into()); }
                 let t = calc::efeito(&h.efeito, &self.s); let r = self.dado.rolar_no_texto(&t); self.pm().energia_gasta += h.custo;
-                self.anotar(if h.custo > 0 { format!("{}, {} de energia", h.nome, h.custo) } else { h.nome }, if r.is_empty() { "Sem dados para rolar.".into() } else { r }); self.mudou();
+                // cada rolagem do texto tem a sua soma: algumas só valem numa condição, então não são somadas entre si
+                let contas: Vec<String> = r.iter().map(|(_, x)| format!("{} = {}", x.texto, x.total)).collect(); let conta = if contas.is_empty() { "Sem dados para rolar.".to_string() } else { contas.join("\n") };
+                let mut notas = Vec::new(); let mut grupos: Vec<Value> = r.iter().map(|(t, x)| json!({"nome": t, "fase": 2, "total": x.dados.len(), "pecas": comuns(x)})).collect();
+                self.aplicar_em_si(); let inunda = if regras::elem(&self.p().visao) == "Hydro" { let p = self.pm(); p.visao_carga += 1; p.visao_carga >= visoes::HABILIDADES_INUNDAR } else { false }; if inunda { self.pm().visao_carga = 0; let (n, gr) = self.inundar(); notas.push(n); grupos.push(gr); }
+                extra = json!({"notas": notas, "linhas": [{"nome": "", "grupos": grupos}], "placas": [{"titulo": h.nome, "dano": if r.len() == 1 { r[0].1.total.to_string() } else { String::new() }, "cor": "#2F3A5A", "texto": conta, "margem": "", "acertou": true}], "alvo": null});
+                self.anotar(if h.custo > 0 { format!("{}, {} de energia", h.nome, h.custo) } else { h.nome }, conta.replace('\n', "   •   ")); if let Some((t, d)) = notas.first().and_then(|n| n.split_once(": ")) { self.anotar(t.into(), d.into()); } self.mudou();
             }
             // habilidades personalizadas e inventário
             "anotarNovo" | "anotarApagar" => {
@@ -261,8 +384,8 @@ impl Mesa {
             "imagem" => return Ok(match self.loja.imagem(txt(a, "nome")?) { Some(b) => json!(B64.encode(b)), None => Value::Null }),
             "guardarImagem" => { let c = txt(a, "campo")?.to_string(); let b = B64.decode(txt(a, "dados")?).map_err(|_| "Não consegui abrir essa imagem.")?; self.imagem_mut(&c).ok_or("Lugar desconhecido.")?; let n = self.loja.guardar_imagem(&b)?; *self.imagem_mut(&c).unwrap() = n; self.mudou(); }
             "tirarImagem" => { let c = txt(a, "campo")?.to_string(); self.imagem_mut(&c).ok_or("Lugar desconhecido.")?.clear(); self.mudou(); }
-            "trocar" => { let i = indice(a, "i", self.lista.len())?; self.exigir_salvo()?; self.i = i; self.mudou(); }
-            "novo" => { self.exigir_salvo()?; let p = novo(&self.r); self.lista.push(p); self.i = self.lista.len() - 1; self.calcular(); self.salvar(); }
+            "trocar" => { let i = indice(a, "i", self.lista.len())?; self.exigir_salvo()?; self.errou = None; self.i = i; self.mudou(); }
+            "novo" => { self.exigir_salvo()?; self.errou = None; let p = novo(&self.r); self.lista.push(p); self.i = self.lista.len() - 1; self.calcular(); self.salvar(); }
             "excluir" => { if !self.salvar() { return Err(self.erro_salvar.clone().unwrap_or_default()); } self.loja.excluir(&self.p().id).map_err(|e| format!("Não consegui excluir.\n{e}"))?; let i = self.i; self.lista.remove(i); if self.lista.is_empty() { self.lista.push(novo(&self.r)); } self.i = 0; self.calcular(); self.salvar(); }
             "exportar" => { let p = self.p(); return Ok(json!({"nome": troca::nome_do_arquivo(&p.nome), "dados": B64.encode(troca::criar(&self.loja, p, self.s.nivel))})); }
             "receber" => extra = self.receber(txt(a, "dados")?, a["modo"].as_str())?,
