@@ -111,18 +111,18 @@ async function receberArquivo(a) {
 }
 
 // ---- moldura
-const gaveta = v => $('tudo').classList.toggle('aberto', v);
+const gaveta = v => { $("tudo").classList.toggle("aberto", v); if (v) $("lateral").scrollTop = 0; };
 function ir(p, voltar) { terminar(); if (p === pagina) return; pagina = p; if (V.celular && !voltar) history.pushState({ p }, ''); montar(); $('corpo').scrollTop = 0; }
 function moldura() {
   const quem = h('select', { nome: 'Personagem', onchange: async () => { terminar(); const i = quem.selectedIndex; await agir('trocar', { i }); gaveta(false); } });
   fixos.push(() => { const a = JSON.stringify(V.nomes); if (quem.dataset.n !== a) { quem.dataset.n = a; quem.replaceChildren(...V.nomes.map((n, i) => h('option', { value: i, textContent: n }))); } quem.selectedIndex = V.atual; });
   const salvar = bt('Salvar ficha', async () => { const x = await agir('salvar'); salvar.textContent = x && x.ok ? 'Ficha salva ✓' : 'Não salvou'; clearTimeout(salvar.t); salvar.t = setTimeout(() => salvar.textContent = 'Salvar ficha', 2000); }, { className: 'salvar', title: 'A ficha também é salva sozinha a cada mudança' });
-  const aba = q => { const b = bt(q, () => ir(q), { className: 'aba' }); fixos.push(() => { b.classList.toggle('on', q === pagina); if (q === 'Memosprite') b.hidden = !V.memo.tem; }); return b; };
+  const aba = q => { const b = bt(q, () => { gaveta(false); ir(q); }, { className: "aba" }); fixos.push(() => { b.classList.toggle('on', q === pagina); if (q === 'Memosprite') b.hidden = !V.memo.tem; }); return b; };
   const borda = (t, m, d, c) => { const e = h('input', { type: 'checkbox', onchange: async () => { await agir('bordas', { v: e.checked ? m : '' }); janela('bordas'); } }); fixos.push(() => e.checked = V.cfg.bordas === m); return h('label.op' + c, { title: d }, e, t); };
   $('lateral').append(h('img.logo', { src: 'icone.png', alt: '' }), h('h1', { textContent: 'Astralis Nexus' }), quem, h('div.dois', null, bt('Novo', async () => { terminar(); pagina = 'Personagem'; await agir('novo'); gaveta(false); }), bt('Excluir', async () => { terminar(); if (await perguntar('Excluir ' + V.cab.nome + '?\nA ficha vai para a pasta Excluidos, dentro da pasta dos dados.', ['Excluir', 'Cancelar']) === 0) { await agir('excluir'); gaveta(false); } })), salvar, h("div.dois.passar", null, bt("Enviar ficha", enviarFicha, { title: "Cria um arquivo com esta ficha e as imagens dela, para abrir em outro computador ou celular" }), bt("Receber ficha", receberFicha, { title: "Abre uma ficha enviada de outro computador ou celular" })),
     ...(V.celular ? [] : [borda('Remover bordas', 'sem', 'Tira a barra do topo da janela e a de rolagem. A página continua rolando pela rodinha do mouse, e os botões de minimizar e fechar passam para dentro do programa.', ''), borda('Deixar bordas pretas', 'pretas', 'Deixa pretas a barra do topo da janela e a de rolagem', '.op2')]),
     ...ABAS.map(aba), h('div.versao', { textContent: 'Versão ' + V.versao }), bt('Procurar atualização', () => procurarAtualizacao(true), { className: 'atualiza' }));
-  $('sombra').onclick = () => gaveta(false); $('abas').append(...ABAS.map(aba));
+  $('sombra').onclick = () => gaveta(false); { const t = h("b"), b = h("button", { type: "button", title: "Abrir o menu", onclick: () => gaveta(true) }, h("span", { textContent: "☰" }), t); fixos.push(() => { t.textContent = pagina; b.setAttribute("aria-label", "Aba " + pagina + ". Abrir o menu"); }); $("abas").append(b); }
   const visao = h('img.visao', { alt: '' }), nome = h('div.nome'), tit = h('div.tit'), lin = h('div.lin'); fixos.push(() => { const c = V.cab; visao.src = 'visao_' + c.elemento.replace('á', 'a') + '.png'; nome.textContent = c.nome; tit.textContent = c.titulo; tit.hidden = !c.titulo; lin.textContent = c.linha; });
   const maxi = bt('\uE922', () => janela('maximizar'), { title: 'Maximizar', nome: 'Maximizar' }), bj = h('div.janela', null, bt('\uE921', () => janela('minimizar'), { title: 'Minimizar', nome: 'Minimizar' }), maxi, bt('\uE8BB', () => janela('fechar'), { title: 'Fechar o programa', nome: 'Fechar o programa' })); fixos.push(() => { const sem = V.cfg.bordas === 'sem' && !V.celular; bj.hidden = !sem; document.body.classList.toggle('sem', sem); document.body.classList.toggle('pretas', V.cfg.bordas === 'pretas'); $('topo').toggleAttribute('data-tauri-drag-region', sem); });
   // as barras vivem na moldura: trocar de aba não repete a animação
@@ -134,7 +134,7 @@ function montar() {
   terminar(); if (pagina === 'Memosprite' && !V.memo.tem) pagina = 'Ficha'; const c = $('corpo'), y = c.scrollTop, foco = document.activeElement && c.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null; ligados = [];
   for (const f of fixos) f(); $('fundo').style.backgroundImage = `url(${CENA[pagina]}.jpg)`; c.className = 'pg' + ABAS.indexOf(pagina);
   c.replaceChildren(PAGINAS[pagina]()); c.scrollTop = y; if (foco) { const e = [...c.querySelectorAll('[aria-label]')].find(x => x.getAttribute('aria-label') === foco); if (e) e.focus({ preventScroll: true }); }
-  const on = $('abas').querySelector('.on'); if (on) $('abas').scrollTo({ left: on.offsetLeft - ($('abas').clientWidth - on.offsetWidth) / 2, behavior: 'smooth' }); medir();
+  medir();
 }
 // alturas que dependem do tamanho da janela
 function medir() { const c = $('corpo'); c.style.setProperty('--alt', Math.max(290, Math.min(1000, c.clientHeight - 440)) + 'px'); if (pagina === 'Set') caberSet(); tamanhoDados(); }
@@ -246,5 +246,5 @@ function pgRegras() {
   try { Dados.corpos(await chamar('corpos', {})); const o = await chamar('estado', {}); V = o.v; moldura(); montar(); janela('pronta'); if (o.x.avisos.length) perguntar(o.x.avisos.join('\n'), ['Fechar']); if (nativo) procurarAtualizacao(false); }
   catch (e) { document.body.replaceChildren(h('div.janelinha', null, h('div', { textContent: 'Não consegui abrir o programa.\n' + e }))); throw e; }
   addEventListener('resize', medir); addEventListener('pointerdown', () => Dados.preparar(() => chamar('sons', {})), true);
-  addEventListener('popstate', e => { gaveta(false); ir(e.state && e.state.p || 'Ficha', true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (document.activeElement) document.activeElement.blur(); terminar(); api('pausa'); } });
+  addEventListener("popstate", e => { if ($("tudo").classList.contains("aberto") && pagina !== (e.state && e.state.p || "Ficha")) { gaveta(false); history.pushState({ p: pagina }, ""); return; } gaveta(false); ir(e.state && e.state.p || 'Ficha', true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (document.activeElement) document.activeElement.blur(); terminar(); api('pausa'); } });
 })();

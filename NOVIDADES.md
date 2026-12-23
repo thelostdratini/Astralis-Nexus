@@ -2,6 +2,11 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.2
+
+- No celular, as abas ficam dentro do menu ☰ e embaixo aparece só a que está em uso.
+- O botão voltar do Android fecha o menu antes de mudar de aba.
+
 ## 2.1
 
 - Passe fichas entre o computador e o celular: Enviar ficha cria um arquivo com a ficha e as imagens dela, e Receber ficha abre no outro aparelho.
