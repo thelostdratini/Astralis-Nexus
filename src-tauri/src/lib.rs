@@ -13,6 +13,13 @@ fn api(app: AppHandle, estado: State<Estado>, nome: String, args: Value) -> Resu
     match nome.as_str() {
         "janela" => { #[cfg(desktop)] janela(&app, &estado, args["acao"].as_str().unwrap_or("")); Ok(Value::Null) }
         "abrirPasta" => { let p = trancar(&estado.0).loja.pasta.clone(); tauri_plugin_opener::open_path(p, None::<&str>).map_err(|e| e.to_string())?; Ok(Value::Null) }
+        #[cfg(desktop)]
+        "enviarArquivo" => {
+            let f = trancar(&estado.0).api("exportar", &args)?; let (n, d) = (f["nome"].as_str().unwrap_or_default(), f["dados"].as_str().unwrap_or_default());
+            let pasta = app.path().download_dir().map_err(|e| e.to_string())?; let base = n.trim_end_matches(".astralis"); let mut arq = pasta.join(n); let mut i = 2; while arq.exists() { arq = pasta.join(format!("{base} ({i}).astralis")); i += 1; }
+            std::fs::create_dir_all(&pasta).and_then(|_| std::fs::write(&arq, nucleo::troca::bytes(d))).map_err(|e| format!("Não consegui guardar o arquivo em Downloads.\n{e}"))?;
+            let _ = tauri_plugin_opener::reveal_item_in_dir(&arq); Ok(json!(arq.file_name().unwrap_or_default().to_string_lossy()))
+        }
         "baixar" => { use tauri_plugin_opener::OpenerExt; app.opener().open_url(nucleo::atualizacao::PAGINA, None::<&str>).map_err(|e| e.to_string())?; Ok(Value::Null) }
         #[cfg(windows)]
         "instalar" => {

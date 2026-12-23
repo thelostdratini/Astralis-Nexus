@@ -2,6 +2,11 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.1
+
+- Passe fichas entre o computador e o celular: Enviar ficha cria um arquivo com a ficha e as imagens dela, e Receber ficha abre no outro aparelho.
+- Se a ficha já existir no outro aparelho, você escolhe entre trocar ou guardar as duas.
+
 ## 2.0
 
 - Novo por dentro: o Astralis Nexus foi refeito em Rust. As telas, os nomes e as suas fichas continuam os mesmos.

@@ -4,7 +4,7 @@ use crate::dado::{self, Dado, Golpe, Rolagem};
 use crate::loja::{Artefato, Config, Loja, NivelXp, Personagem};
 use crate::regras::{self, Reacao, Regras};
 use crate::textos::{inteiros, margem, mil, nm, nm4};
-use crate::{atualizacao, poliedro, som, visao};
+use crate::{atualizacao, poliedro, som, troca, visao};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -213,6 +213,8 @@ impl Mesa {
             "trocar" => { let i = indice(a, "i", self.lista.len())?; self.exigir_salvo()?; self.i = i; self.mudou(); }
             "novo" => { self.exigir_salvo()?; let p = novo(&self.r); self.lista.push(p); self.i = self.lista.len() - 1; self.calcular(); self.salvar(); }
             "excluir" => { if !self.salvar() { return Err(self.erro_salvar.clone().unwrap_or_default()); } self.loja.excluir(&self.p().id).map_err(|e| format!("Não consegui excluir.\n{e}"))?; let i = self.i; self.lista.remove(i); if self.lista.is_empty() { self.lista.push(novo(&self.r)); } self.i = 0; self.calcular(); self.salvar(); }
+            "exportar" => { let p = self.p(); return Ok(json!({"nome": troca::nome_do_arquivo(&p.nome), "dados": B64.encode(troca::criar(&self.loja, p, self.s.nivel))})); }
+            "receber" => extra = self.receber(txt(a, "dados")?, a["modo"].as_str())?,
             "salvar" => { let ok = self.salvar(); extra = json!({"ok": ok}); }
             "pausa" => { self.salvar_pendente(); return Ok(Value::Null); }
             "som" => { self.cfg.som = a["v"].as_bool().unwrap_or(true); self.mudou(); }
@@ -222,6 +224,21 @@ impl Mesa {
             _ => return Err(format!("Comando desconhecido: {nome}")),
         }
         self.resposta(extra)
+    }
+    /// abre uma ficha enviada; se ela já existe aqui, pergunta antes (modo "trocar" ou "outra")
+    fn receber(&mut self, dados: &str, modo: Option<&str>) -> Result<Value, String> {
+        let r = troca::ler(&B64.decode(dados).map_err(|_| "Não consegui ler o arquivo.")?)?; let ja = self.lista.iter().position(|p| p.id == r.p.id);
+        if let (Some(i), None) = (ja, modo) { return Ok(json!({"existe": Self::nome_de(&self.lista[i]), "nova": Self::nome_de(&r.p)})); }
+        self.exigir_salvo()?; let nivel = r.nivel; let mut p = r.guardar(&self.loja)?; let (arma, classe) = (p.arma.clone(), p.classe.clone()); ajustar(&mut p, &self.r);
+        let mut avisos = Vec::new(); if p.arma != arma || p.classe != classe { avisos.push("A arma ou a classe desta ficha não existe nas regras deste aparelho e foi trocada. Importe a mesma planilha aqui na aba Regras."); }
+        match ja {
+            // a ficha que estava aqui vai para Excluidos, então dá para recuperar
+            Some(i) if modo == Some("trocar") => { self.loja.excluir(&p.id).map_err(|e| format!("Não consegui trocar a ficha.\n{e}"))?; self.lista[i] = p; self.i = i; }
+            _ => { if ja.is_some() { p.id = crate::loja::novo_id(); } self.lista.push(p); self.i = self.lista.len() - 1; }
+        }
+        self.calcular(); if !self.salvar() { return Err(self.erro_salvar.clone().unwrap_or_default()); }
+        if nivel.is_some_and(|n| n != self.s.nivel as i64) { avisos.push("O nível mudou porque a tabela de níveis deste aparelho é diferente. Você pode acertar na aba Nível e XP."); }
+        Ok(json!({"ok": true, "avisos": avisos}))
     }
     fn resposta(&self, extra: Value) -> Result<Value, String> { Ok(json!({"v": visao::montar(self), "x": extra})) }
     fn trocar_regras(&mut self, r: Regras) { self.r = r; for p in &mut self.lista { ajustar(p, &self.r); } self.mudou(); }

@@ -10,7 +10,7 @@ html,body { height:100%; margin:0; overflow:hidden; background:var(--noite); col
 #lateral { width:206px; flex:none; background:#1C2338E6; border-right:1px solid var(--ouro); padding:14px; overflow:auto }
 #lateral .logo { display:block; width:64px; margin:4px auto 6px } #lateral h1 { font:600 20px Georgia,serif; color:var(--claro); text-align:center; margin:0 0 16px; white-space:nowrap }
 #lateral select { width:100%; margin-bottom:8px } #lateral button { width:100%; margin-bottom:6px; padding:5px 12px }
-#lateral .dois { display:flex; gap:8px; margin-bottom:2px } #lateral .salvar { margin-bottom:10px } #lateral .aba { text-align:left; padding:6px 12px }
+#lateral .dois { display:flex; gap:8px; margin-bottom:2px } #lateral .salvar { margin-bottom:10px } #lateral .aba { text-align:left; padding:6px 12px } #lateral .passar { margin:-4px 0 10px } #lateral .passar button { padding-left:4px; padding-right:4px; white-space:nowrap }
 #lateral label.op { display:flex; align-items:center; gap:6px; color:var(--claro); margin:0 0 6px 2px; cursor:pointer } #lateral .op2 { margin-bottom:16px !important }
 #lateral .versao { text-align:center; color:#B9B3A4; font-size:12px; margin:12px 0 4px } #lateral .atualiza { font-size:12px; padding:3px 6px }
 .aba.on { background:var(--ouro); color:var(--azul) }
@@ -73,7 +73,7 @@ input[type=checkbox] { width:15px; height:15px; margin:0; accent-color:var(--azu
 .niv { grid-template-columns:1fr 1fr } .grande { font-size:34px; font-weight:600; color:var(--azul); line-height:1.25 } .tab { border:1px solid #A88B5766; border-radius:6px; overflow:hidden } .tab>div { display:grid; grid-template-columns:.8fr 1.25fr 1.15fr .9fr; align-items:center; justify-items:center; padding:3px 0; gap:0 12px; border-top:1px solid #A88B5766 } .tab>div:nth-child(even) { background:#FFFDF680 } .tab>div:nth-child(odd) { background:#C9A05033 } .tab>.cab { background:var(--azul) !important; color:var(--claro); font-weight:600; padding:7px 0; border:0 } .tab>.atual { background:#F2D48A !important } .tab .selo { width:38px; border-radius:10px; text-align:center; font-weight:600; padding:1px 0 2px } .tab .passou .selo { background:var(--azul); color:var(--claro) } .tab .sobe { color:var(--suave) } .tab .ruim { color:#B03024 }
 
 /* avisos e perguntas */
-#aviso { background:linear-gradient(#F7E3A6,#E3C073); padding:8px 12px 8px 18px; display:flex; gap:12px; align-items:center } #aviso>div:first-child { flex:1 } #aviso b { font-size:15px; color:var(--azul); font-weight:600 }
+#aviso { background:linear-gradient(#F7E3A6,#E3C073); padding:8px 12px 8px 18px; display:flex; gap:12px; align-items:center } #aviso>div:first-child { flex:1; white-space:pre-line } #aviso b { font-size:15px; color:var(--azul); font-weight:600 }
 .janelinha { position:fixed; inset:0; background:#000a; display:flex; align-items:center; justify-content:center; padding:20px; z-index:50 } .janelinha>div { background:#F6EEDB; border:1px solid var(--ouro); border-radius:10px; padding:20px; max-width:440px; width:100%; white-space:pre-line; font-size:15px } .janelinha .fila { justify-content:flex-end; margin-top:16px }
 
 /* rolagem */

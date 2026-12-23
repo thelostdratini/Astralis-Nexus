@@ -32,7 +32,7 @@ Para isso, o programa lê o arquivo `versao.txt` da última [release](https://gi
 
 As fichas são salvas sozinhas em `Documentos\Astralis Nexus`. Elas ficam só no seu computador.
 
-No Android, ficam dentro do aplicativo e são apagadas se ele for desinstalado. As fichas do celular e do computador são separadas.
+No Android, ficam dentro do aplicativo e são apagadas se ele for desinstalado. As fichas do celular e do computador são separadas. Para levar uma ficha de um para o outro, use **Enviar ficha** e **Receber ficha** no menu.
 
 ## O que tem
 

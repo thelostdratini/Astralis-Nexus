@@ -56,3 +56,22 @@ fn versao_nova() {
     assert_eq!(ler(&t("2.1"), "2.0.0").unwrap().unwrap().novidades, "Coisa = nova"); assert!(ler(&t("2.10"), "2.9.0").unwrap().is_some());
     for v in ["2.0", "1.8", "1.10"] { assert!(ler(&t(v), "2.0.0").unwrap().is_none(), "{v}"); } assert!(ler("versao=3.0", "2.0.0").is_err()); assert_eq!(curta("2.0.0"), "2.0"); assert_eq!(curta("2.0.1"), "2.0.1");
 }
+#[test]
+fn passa_a_ficha_para_outro_aparelho() {
+    use base64::{engine::general_purpose::STANDARD as B, Engine}; let (da, db) = (pasta("envia"), pasta("recebe")); let mut a = Mesa::abrir(&da, false).unwrap(); let png = [0x89, b'P', b'N', b'G', 9, 8, 7];
+    faz(&mut a, "escrever", json!({"campo": "nome", "texto": "Kaya: \"a/b\" ç", "fim": true})); faz(&mut a, "escrever", json!({"campo": "atributo.2", "texto": "12", "fim": true})); faz(&mut a, "todos", json!({"v": 4})); faz(&mut a, "xp", json!({"n": 650}));
+    for c in ["retrato", "arma", "set.3"] { faz(&mut a, "guardarImagem", json!({"campo": c, "dados": B.encode(png)})); }
+    let env = faz(&mut a, "exportar", json!({})); assert_eq!(env["nome"], "Ficha Kaya a b ç.astralis"); let arq = env["dados"].clone();
+    let mut b = Mesa::abrir(&db, true).unwrap(); let r = faz(&mut b, "receber", json!({"dados": arq})); assert_eq!(r["x"], json!({"ok": true, "avisos": []})); assert_eq!(r["v"]["nomes"].as_array().unwrap().len(), 2);
+    let va = faz(&mut a, "estado", json!({}))["v"].clone(); for k in ["campos", "escolhas", "status", "vida", "nivel", "id"] { assert_eq!(va[k], r["v"][k], "{k}"); }
+    for i in [&r["v"]["imagens"]["retrato"], &r["v"]["imagens"]["arma"], &r["v"]["set"]["pecas"][3]["imagem"]] { assert_eq!(b.api("imagem", &json!({"nome": i})).unwrap(), json!(B.encode(png))); }
+    // já existe: pergunta, depois troca (a antiga vai para Excluidos) ou guarda as duas
+    faz(&mut b, "escrever", json!({"campo": "nome", "texto": "Mudou", "fim": true})); assert_eq!(faz(&mut b, "receber", json!({"dados": arq}))["x"]["existe"], "Mudou"); assert_eq!(b.p().nome, "Mudou");
+    let r = faz(&mut b, "receber", json!({"dados": arq, "modo": "trocar"})); assert_eq!((r["v"]["nomes"].as_array().unwrap().len(), b.p().nome.as_str()), (2, "Kaya: \"a/b\" ç")); assert!(fs::read_to_string(db.join("Excluidos").join(format!("{}.xml", b.p().id))).unwrap().contains("Mudou"));
+    let r = faz(&mut b, "receber", json!({"dados": arq, "modo": "outra"})); assert_eq!(r["v"]["nomes"].as_array().unwrap().len(), 3); assert_ne!(r["v"]["id"], va["id"]); drop(b); assert_eq!(faz(&mut Mesa::abrir(&db, true).unwrap(), "estado", json!({}))["v"]["nomes"].as_array().unwrap().len(), 2); // a ficha vazia do começo, nunca mexida, não é guardada
+    // tabela diferente avisa; arquivo errado é recusado sem mexer em nada
+    let mut c = Mesa::abrir(&pasta("recebe2"), true).unwrap(); faz(&mut c, "escrever", json!({"campo": "nivelXp.3", "texto": "9000", "fim": true})); assert_eq!(faz(&mut c, "receber", json!({"dados": arq}))["x"]["avisos"].as_array().unwrap().len(), 1);
+    let falso = |v: Value| json!({"dados": B.encode(v.to_string())}); let xml = "<Personagem><Id>../../x</Id><Retrato>../../../config.xml</Retrato></Personagem>";
+    for x in [json!({"dados": "@@"}), json!({"dados": B.encode("oi")}), falso(json!({})), falso(json!({"astralis": "ficha", "formato": 2, "ficha": xml})), falso(json!({"astralis": "ficha", "formato": 1, "ficha": "<a/>"}))] { assert!(c.api("receber", &x).is_err(), "{x}"); }
+    faz(&mut c, "receber", falso(json!({"astralis": "ficha", "formato": 1, "ficha": xml, "imagens": {"../../../config.xml": B.encode("nao e imagem")}}))); assert_eq!((c.p().id.len(), c.p().retrato.as_str()), (32, "")); let _ = (fs::remove_dir_all(da), fs::remove_dir_all(db), fs::remove_dir_all(pasta("recebe2")));
+}

@@ -9,6 +9,7 @@ pub mod poliedro;
 pub mod regras;
 pub mod som;
 pub mod textos;
+pub mod troca;
 pub mod visao;
 
 pub use mesa::Mesa;

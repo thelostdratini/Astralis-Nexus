@@ -92,6 +92,24 @@ async function procurarAtualizacao(pedido) {
 }
 async function atualizar(n) { terminar(); await api('salvar'); if (V.erroSalvar) return; avisar('Baixando a versão ' + n + '...', 'O programa vai fechar e abrir de novo sozinho.'); try { await chamar('instalar', {}); } catch (e) { avisar('Não deu para atualizar. Você continua na versão atual.', String(e), bt('Tentar de novo', () => procurarAtualizacao(true)), fechar('Fechar')); } }
 
+
+// ---- passar a ficha para outro aparelho
+async function enviarFicha() {
+  terminar(); gaveta(false); try {
+    if (V.celular) { const f = await api("exportar"); const e = window.Aparelho ? window.Aparelho.compartilhar(f.nome, f.dados) : "O compartilhamento do Android não respondeu."; if (e) throw e; return; }
+    const n = await chamar("enviarArquivo", {}); avisar("Ficha guardada em Downloads", n + "\nMande esse arquivo para o outro aparelho, pelo Drive ou WhatsApp, por exemplo. Lá, abra o menu e use Receber ficha.", fechar("Fechar"));
+  } catch (e) { perguntar("Não consegui enviar a ficha.\n" + e, ["Fechar"]); }
+}
+async function receberFicha() { const a = await escolherArquivo("*/*"); if (a) receberArquivo(a); }
+async function receberArquivo(a) {
+  terminar(); gaveta(false); if (a.size > 125829120) { perguntar("Este arquivo é grande demais para ser uma ficha.", ["Fechar"]); return; }
+  try {
+    const dados = await base64(a); let x = await api("receber", { dados });
+    if (x.existe) { const r = await perguntar("A ficha " + x.nova + " já existe aqui" + (x.existe !== x.nova ? ", com o nome " + x.existe : "") + ".\n\nTrocar coloca a que chegou no lugar desta." + (V.celular ? "" : " A daqui vai para a pasta Excluidos.") + "", ["Trocar", "Guardar as duas", "Cancelar"]); if (r === 2) return; x = await api("receber", { dados, modo: r === 0 ? "trocar" : "outra" }); }
+    pagina = "Ficha"; montar(); avisar("Ficha recebida: " + V.cab.nome, x.avisos.join("\n"), fechar("Fechar"));
+  } catch (e) { perguntar(String(e), ["Fechar"]); }
+}
+
 // ---- moldura
 const gaveta = v => $('tudo').classList.toggle('aberto', v);
 function ir(p, voltar) { terminar(); if (p === pagina) return; pagina = p; if (V.celular && !voltar) history.pushState({ p }, ''); montar(); $('corpo').scrollTop = 0; }
@@ -101,7 +119,7 @@ function moldura() {
   const salvar = bt('Salvar ficha', async () => { const x = await agir('salvar'); salvar.textContent = x && x.ok ? 'Ficha salva ✓' : 'Não salvou'; clearTimeout(salvar.t); salvar.t = setTimeout(() => salvar.textContent = 'Salvar ficha', 2000); }, { className: 'salvar', title: 'A ficha também é salva sozinha a cada mudança' });
   const aba = q => { const b = bt(q, () => ir(q), { className: 'aba' }); fixos.push(() => { b.classList.toggle('on', q === pagina); if (q === 'Memosprite') b.hidden = !V.memo.tem; }); return b; };
   const borda = (t, m, d, c) => { const e = h('input', { type: 'checkbox', onchange: async () => { await agir('bordas', { v: e.checked ? m : '' }); janela('bordas'); } }); fixos.push(() => e.checked = V.cfg.bordas === m); return h('label.op' + c, { title: d }, e, t); };
-  $('lateral').append(h('img.logo', { src: 'icone.png', alt: '' }), h('h1', { textContent: 'Astralis Nexus' }), quem, h('div.dois', null, bt('Novo', async () => { terminar(); pagina = 'Personagem'; await agir('novo'); gaveta(false); }), bt('Excluir', async () => { terminar(); if (await perguntar('Excluir ' + V.cab.nome + '?\nA ficha vai para a pasta Excluidos, dentro da pasta dos dados.', ['Excluir', 'Cancelar']) === 0) { await agir('excluir'); gaveta(false); } })), salvar,
+  $('lateral').append(h('img.logo', { src: 'icone.png', alt: '' }), h('h1', { textContent: 'Astralis Nexus' }), quem, h('div.dois', null, bt('Novo', async () => { terminar(); pagina = 'Personagem'; await agir('novo'); gaveta(false); }), bt('Excluir', async () => { terminar(); if (await perguntar('Excluir ' + V.cab.nome + '?\nA ficha vai para a pasta Excluidos, dentro da pasta dos dados.', ['Excluir', 'Cancelar']) === 0) { await agir('excluir'); gaveta(false); } })), salvar, h("div.dois.passar", null, bt("Enviar ficha", enviarFicha, { title: "Cria um arquivo com esta ficha e as imagens dela, para abrir em outro computador ou celular" }), bt("Receber ficha", receberFicha, { title: "Abre uma ficha enviada de outro computador ou celular" })),
     ...(V.celular ? [] : [borda('Remover bordas', 'sem', 'Tira a barra do topo da janela e a de rolagem. A página continua rolando pela rodinha do mouse, e os botões de minimizar e fechar passam para dentro do programa.', ''), borda('Deixar bordas pretas', 'pretas', 'Deixa pretas a barra do topo da janela e a de rolagem', '.op2')]),
     ...ABAS.map(aba), h('div.versao', { textContent: 'Versão ' + V.versao }), bt('Procurar atualização', () => procurarAtualizacao(true), { className: 'atualiza' }));
   $('sombra').onclick = () => gaveta(false); $('abas').append(...ABAS.map(aba));
@@ -219,7 +237,7 @@ function pgNivel() {
 function pgRegras() {
   const imp = async () => { const a = await escolherArquivo('.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if (a) agir('importar', { dados: await base64(a) }); }, p = t => h('div', { textContent: t });
   return h('div.cols.niv', null, h('div', null, cartao('Acerto', p('1.  O alvo rola o Desvio num d100. Se tirar o Desvio dele ou menos, ele desvia.'), p('2.  Você rola o acerto. A chance é 5% (base) + sua Precisão. Exemplo: 5% + 32% = 37%. Se o alvo desviou, tira o Desvio dele inteiro.'), dica('O Desvio base é 5%. A ficha rola de 0,1 a 100,0 para contar frações como 7,5%.')),
-    V.celular ? cartao('Seus arquivos', p('As fichas são salvas sozinhas dentro do aplicativo, neste celular. Se você desinstalar o Astralis, elas são apagadas.')) : cartao('Seus arquivos', p('As fichas são salvas sozinhas nesta pasta:'), h('div.rot', { textContent: V.cfg.pasta, style: 'font-size:13px;overflow-wrap:anywhere;margin-bottom:10px' }), bt('Abrir pasta', () => chamar('abrirPasta', {}).catch(() => { })))),
+    V.celular ? cartao('Seus arquivos', p('As fichas são salvas sozinhas dentro do aplicativo, neste celular. Se você desinstalar o Astralis, elas são apagadas.'), dica('Para levar uma ficha para outro aparelho, use Enviar ficha no menu.')) : cartao('Seus arquivos', p('As fichas são salvas sozinhas nesta pasta:'), h('div.rot', { textContent: V.cfg.pasta, style: 'font-size:13px;overflow-wrap:anywhere;margin-bottom:10px' }), bt('Abrir pasta', () => chamar('abrirPasta', {}).catch(() => { })), dica('Para levar uma ficha para outro aparelho, use Enviar ficha no menu.'))),
     h('div', null, cartao('Regras da planilha', texto('div', () => V.regras), dica('Mudou uma arma, reação ou habilidade na aba Atributo da planilha? Salve a planilha e importe aqui. A planilha não é alterada.'), h('div.fila', { style: 'margin-top:10px' }, bt('Importar da planilha', imp), bt('Voltar às regras originais', () => agir('originais')))), cartao('Como o dano é calculado', p('1.  Dados da arma + (Ataque, Maestria ou os dois) × Rank.'), p('2.  Se acertou, rola de novo. Tirou até a taxa de Crítico, multiplica o dano por 1 + Dano Crítico (50% = × 1,5).'), p('3.  Soma o dano da reação, que não aumenta com o crítico.'), dica('A Defesa do alvo não entra na conta, porque a planilha não diz quanto ela reduz.'))));
 }
 
