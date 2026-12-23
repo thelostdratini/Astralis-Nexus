@@ -1,0 +1,34 @@
+name: Anexar o app de Android
+
+# Ramo temporário app-X.Y com o AstralisNexus.apk já assinado: confere a assinatura e a versão,
+# anexa à release vX.Y e apaga o ramo. Assim a chave não vem para o GitHub e o app não fica no histórico.
+on:
+  push:
+    branches: ['app-*']
+
+permissions:
+  contents: write
+
+jobs:
+  anexar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CERTIFICADO: 4a6164a8939cf9f9d06d3abc98e5b8da4b1530b4fce0b85dc710f01f8760b8d1
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Conferir
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/apksigner" verify --print-certs AstralisNexus.apk | tee certs.txt
+          grep -q "certificate SHA-256 digest: $CERTIFICADO" certs.txt
+          V=$("$B/aapt2" dump badging AstralisNexus.apk | sed -n "s/^package:.* versionName='\([0-9]*\.[0-9]*\)\(\.0\)\{0,1\}'.*/\1/p")
+          test "app-$V" = "$GITHUB_REF_NAME"
+
+      - name: Anexar à release e apagar o ramo
+        run: |
+          gh release upload "v${GITHUB_REF_NAME#app-}" AstralisNexus.apk --clobber
+          gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$GITHUB_REF_NAME"

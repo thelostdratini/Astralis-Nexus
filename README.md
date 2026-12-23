@@ -72,7 +72,7 @@ O executável e o app não ficam no repositório. Para lançar uma versão:
 1. Mude a `version` em `nucleo/Cargo.toml` e `src-tauri/Cargo.toml`, e também a `version` e o `versionCode` em `src-tauri/tauri.conf.json`.
 2. Escreva a seção da versão em `NOVIDADES.md`.
 3. Envie uma tag com o mesmo número, como `v2.0`. O GitHub testa, compila e cria a release com o `AstralisNexus.exe`.
-4. Anexe à release o `AstralisNexus.apk` assinado.
+4. Com a release pronta, envie um ramo `app-2.0` (com o número da versão) contendo o `AstralisNexus.apk` assinado. O GitHub confere, anexa à release e apaga o ramo.
 
 | Pasta | Conteúdo |
 |---|---|
