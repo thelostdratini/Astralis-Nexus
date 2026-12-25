@@ -39,6 +39,7 @@ No Android, ficam dentro do aplicativo e são apagadas se ele for desinstalado. 
 Ficam na aba **Mesa online**, são opcionais e não pedem cadastro: quem tem o código entra.
 
 - **Mesa:** quem cria manda o código de 8 letras e números. O servidor guarda o alvo, as últimas rolagens e, de cada jogador, nome, nível, classe, arma, Vida e Energia. A mesa some depois de 30 dias parada.
+- **Cargos:** quem cria a mesa é o mestre, e quem entra com o código da mesa é jogador. O mestre vê e muda a ficha que cada jogador está usando enquanto os dois estão na mesa; a ficha passa pelo servidor e não fica guardada nele. O jogador só usa a própria ficha. Quem tem o código do mestre também entra como mestre.
 - **Fichas na nuvem:** guarda as fichas, as imagens, a tabela de níveis e as regras importadas. Quem tem o código de 20 letras e números abre, muda e apaga as fichas, e um código perdido não pode ser recuperado. **Apagar tudo da nuvem** remove tudo do servidor.
 
 ## O que tem

@@ -5,7 +5,7 @@ import { Cofre } from './cofre.js';
 export { Sala, Cofre };
 
 const LETRAS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // sem 0, O, 1, I e L, que se confundem
-const TAMANHO = { sala: 8, cofre: 20 };
+const TAMANHO = { sala: 8, cofre: 20 }, CHAVE = 12; // a chave do mestre; código da mesa + chave = código do mestre
 function novoCodigo(n) {
   let c = ''; while (c.length < n) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 248 && c.length < n) c += LETRAS[b % 31];
   return c;
@@ -21,7 +21,7 @@ export default {
       if (cam === '/' && req.method === 'GET') return new Response('Servidor do Astralis Nexus no ar.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       if ((cam === '/sala' || cam === '/cofre') && req.method === 'POST') {
         if (!await pode('CRIAR')) return calma(); const tipo = cam.slice(1), dono = tipo === 'sala' ? env.SALAS : env.COFRES;
-        for (let i = 0; i < 5; i++) { const codigo = novoCodigo(TAMANHO[tipo]); if (await dono.get(dono.idFromName(codigo)).criar()) return Response.json({ codigo }); }
+        for (let i = 0; i < 5; i++) { const codigo = novoCodigo(TAMANHO[tipo]), mestre = tipo === 'sala' ? novoCodigo(CHAVE) : undefined; if (await dono.get(dono.idFromName(codigo)).criar(mestre)) return Response.json({ codigo, mestre }); }
         return erro(500, 'Não consegui criar o código. Tente de novo.');
       }
       if (cam === '/sala' && req.headers.get('Upgrade') === 'websocket') {

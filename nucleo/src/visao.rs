@@ -42,6 +42,8 @@ fn nivel(m: &Mesa) -> Value {
         "erro": (1..o.len()).find(|&k| o[k].1.xp <= o[k - 1].1.xp).map(|k| format!("O nível {} precisa de mais XP que o nível {}.", o[k].1.nivel, o[k - 1].1.nivel)).unwrap_or_default()})
 }
 
+pub fn nuvem(m: &Mesa) -> Value { json!({"codigo": m.nuvem.codigo, "sala": m.nuvem.sala, "mestre": m.nuvem.mestre}) }
+pub fn cfg(m: &Mesa) -> Value { json!({"som": m.cfg.som, "bordas": m.cfg.bordas, "pasta": m.loja.pasta.display().to_string()}) }
 pub fn montar(m: &Mesa) -> Value {
     let (p, s, r) = (m.p(), &m.s, &m.r); let esc = m.escala(); let pts = m.pontos(); let usados: i32 = p.atributos.iter().map(|a| a - 5).sum();
     let mut nomes: Vec<String> = ["atri", "alvoDesvio", "alvoVida", "alvoVidaMax", "alvoDefesa", "bonusAtaque", "bonusPrecisao", "bonusCritico", "bonusMaestria", "bonusDefesa", "bonusDesvio", "bonusDanoCritico", "bonusDano", "pontosIniciais"].map(String::from).to_vec();
@@ -54,8 +56,8 @@ pub fn montar(m: &Mesa) -> Value {
     let conta = match s.status_dano.as_str() { "Ataque" => format!("{} de Ataque", nm(s.ataque)), "Maestria Elemental" => format!("{} de Maestria", nm(s.maestria)), _ => format!("({} de Ataque + {} de Maestria)", nm(s.ataque), nm(s.maestria)) };
     let com = calc::chance_acerto(s.precisao + m.acerto_marcas(), p.alvo_desvio); let rolagem_arma = rolagem(&calc::dados_arma(p), s, esc);
     json!({
-        "nuvem": {"codigo": m.nuvem.codigo, "sala": m.nuvem.sala}, "versao": atualizacao::curta(atualizacao::VERSAO), "celular": m.celular, "erroSalvar": m.erro_salvar,
-        "cfg": {"som": m.cfg.som, "bordas": m.cfg.bordas, "pasta": m.loja.pasta.display().to_string()},
+        "nuvem": nuvem(m), "visita": null, "versao": atualizacao::curta(atualizacao::VERSAO), "celular": m.celular, "erroSalvar": m.erro_salvar,
+        "cfg": cfg(m),
         "nomes": m.lista.iter().map(Mesa::nome_de).collect::<Vec<_>>(), "atual": m.i, "id": p.id, "campos": campos, "dicas": dicas,
         "escolhas": {"arma": p.arma, "classe": p.classe, "visao": p.visao, "sexo": p.sexo, "rank": p.rank, "tipoDano": s.status_dano, "alvoElemento": if p.alvo_elemento.is_empty() { "Nenhum" } else { &p.alvo_elemento }},
         "opcoes": {"arma": r.armas, "classe": r.classes, "visao": r.visoes, "sexo": ["Masculino", "Feminino"], "rank": r.ranks, "tipoDano": TIPOS_DANO, "alvoElemento": std::iter::once("Nenhum".to_string()).chain(r.elementos.iter().cloned()).collect::<Vec<_>>()},

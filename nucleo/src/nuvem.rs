@@ -24,17 +24,17 @@ pub fn limpar(t: &str, n: usize) -> Option<String> { let c: String = t.to_upperc
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Feito { pub versao: i64, pub sha: String }
 #[derive(Clone, Debug, Default)]
-pub struct Nuvem { pub aparelho: String, pub codigo: String, pub sala: String, pub itens: BTreeMap<String, Feito>, pub apagar: Vec<String> }
+pub struct Nuvem { pub aparelho: String, pub codigo: String, pub sala: String, /** a chave de quem é mestre da mesa; vazia para jogador */ pub mestre: String, pub itens: BTreeMap<String, Feito>, pub apagar: Vec<String> }
 impl Nuvem {
     fn arq(pasta: &Path) -> std::path::PathBuf { pasta.join("nuvem.json") }
     pub fn abrir(pasta: &Path) -> Nuvem {
         let v: Value = std::fs::read(Self::arq(pasta)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null); let t = |k: &str| v[k].as_str().unwrap_or("").to_string();
         let itens = v["itens"].as_object().map(|o| o.iter().map(|(k, x)| (k.clone(), Feito { versao: x[0].as_i64().unwrap_or(0), sha: x[1].as_str().unwrap_or("").into() })).collect()).unwrap_or_default();
-        Nuvem { aparelho: Some(t("aparelho")).filter(|a| a.len() == 32).unwrap_or_else(novo_id), codigo: t("codigo"), sala: t("sala"), itens, apagar: v["apagar"].as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() }
+        Nuvem { aparelho: Some(t("aparelho")).filter(|a| a.len() == 32).unwrap_or_else(novo_id), codigo: t("codigo"), sala: t("sala"), mestre: t("mestre"), itens, apagar: v["apagar"].as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() }
     }
     pub fn guardar(&self, pasta: &Path) -> Result<(), String> {
         let itens: Map<String, Value> = self.itens.iter().map(|(k, f)| (k.clone(), json!([f.versao, f.sha]))).collect();
-        Loja::gravar(&Self::arq(pasta), &json!({"aparelho": self.aparelho, "codigo": self.codigo, "sala": self.sala, "itens": itens, "apagar": self.apagar}).to_string()).map_err(|e| format!("Não consegui salvar em {}.\n{e}", pasta.display()))
+        Loja::gravar(&Self::arq(pasta), &json!({"aparelho": self.aparelho, "codigo": self.codigo, "sala": self.sala, "mestre": self.mestre, "itens": itens, "apagar": self.apagar}).to_string()).map_err(|e| format!("Não consegui salvar em {}.\n{e}", pasta.display()))
     }
 }
 
@@ -68,7 +68,7 @@ fn ligar(m: &Mutex<Mesa>, codigo: &str, chegando: bool) -> Result<Value, String>
 // ---- fichas na nuvem
 static VEZ: Mutex<()> = Mutex::new(());
 struct Local { id: String, nome: String, dados: String, sha: String, vazia: bool, imagens: Vec<String> }
-fn regras_xml(c: &Config) -> String { Config { som: true, bordas: String::new(), ultimo_id: String::new(), ..c.clone() }.para_xml() }
+pub(crate) fn regras_xml(c: &Config) -> String { Config { som: true, bordas: String::new(), ultimo_id: String::new(), ..c.clone() }.para_xml() }
 fn local(s: &Mesa, p: &Personagem) -> Local {
     let dados = p.para_xml(); let vazia = p.nome.trim().is_empty() && { let mut n = novo(&s.r); n.id = p.id.clone(); n.para_xml() == dados };
     Local { id: p.id.clone(), nome: Mesa::nome_de(p), sha: sha(&dados), dados, vazia, imagens: troca::imagens(&mut p.clone()).into_iter().filter(|n| !n.is_empty()).map(|n| n.clone()).collect() }
@@ -184,20 +184,22 @@ impl Mesa {
     pub fn desligar_nuvem(&mut self) -> Result<(), String> { self.nuvem.codigo.clear(); self.nuvem.itens.clear(); self.nuvem.apagar.clear(); self.nuvem.guardar(&self.loja.pasta) }
     /// trocar de ficha no meio da mesa: o alvo da mesa vai junto
     pub(crate) fn alinhar(&mut self) { let Some(o) = &mut self.online else { return }; let p = &mut self.lista[self.i]; if o.dono != p.id { o.dono = p.id.clone(); o.base.por(p); } }
-    fn jogador(&self) -> Value { let p = self.p(); json!({"nome": Mesa::nome_de(p), "linha": format!("Nível {}  •  {}  •  {}", self.s.nivel, p.classe, p.arma), "elemento": crate::regras::elem(&p.visao), "vida": [self.vida(), self.s.vida_max()], "energia": [self.energia(), self.s.energia_max()], "memo": if self.tem_memo() { json!({"nome": self.nome_memo(), "vida": [self.vida_memo(), self.sm.vida_max()]}) } else { Value::Null }}) }
+    pub(crate) fn jogador(&self) -> Value { let p = self.p(); json!({"nome": Mesa::nome_de(p), "linha": format!("Nível {}  •  {}  •  {}", self.s.nivel, p.classe, p.arma), "elemento": crate::regras::elem(&p.visao), "vida": [self.vida(), self.s.vida_max()], "energia": [self.energia(), self.s.energia_max()], "memo": if self.tem_memo() { json!({"nome": self.nome_memo(), "vida": [self.vida_memo(), self.sm.vida_max()]}) } else { Value::Null }}) }
     /// comandos da mesa que não precisam de internet. None: não é daqui. O booleano pede a tela inteira de volta
     pub(crate) fn mesa_online(&mut self, nome: &str, a: &Value) -> Option<Result<(Value, bool), String>> {
         Some(match nome {
-            "mesaLigar" => match limpar(a["codigo"].as_str().unwrap_or(""), 8) { None => Err("Esse código não está completo. O da mesa tem 8 letras e números.".into()), Some(c) => {
-                if c != self.nuvem.sala { self.online = None; self.nuvem.sala = c.clone(); if let Err(e) = self.nuvem.guardar(&self.loja.pasta) { return Some(Err(e)); } }
-                Ok((json!({"endereco": servidor().replacen("http", "ws", 1) + "/sala", "codigo": c, "id": self.nuvem.aparelho, "jogador": self.jogador(), "alvo": Alvo::de(self.p()).json()}), false)) } },
+            // 8 letras: entra como jogador. O código do mestre é o da mesa com a chave no fim, 20 ao todo
+            "mesaLigar" => match { let c = a["codigo"].as_str().unwrap_or(""); limpar(c, 8).or_else(|| limpar(c, 20)) } { None => Err("Esse código não está completo. O da mesa tem 8 letras e números, e o do mestre tem 20.".into()), Some(c) => {
+                let (c, chave) = (c[..8].to_string(), c[8..].to_string());
+                if c != self.nuvem.sala || !chave.is_empty() && chave != self.nuvem.mestre { self.fechar_visita(); if c != self.nuvem.sala { self.online = None; } self.nuvem.sala = c.clone(); self.nuvem.mestre = chave; if let Err(e) = self.nuvem.guardar(&self.loja.pasta) { return Some(Err(e)); } }
+                Ok((json!({"endereco": servidor().replacen("http", "ws", 1) + "/sala", "codigo": c, "mestre": self.nuvem.mestre, "id": self.nuvem.aparelho, "jogador": self.jogador(), "alvo": Alvo::de(self.p()).json()}), false)) } },
             "mesaReceber" => { let novo = Alvo::ler(&a["alvo"], &self.r.elementos); let meu = Alvo::de(self.p());
                 if let Some(o) = &mut self.online { if o.dono == self.lista[self.i].id { if let Some(d) = meu.mudanca(&o.base) { o.base = meu; return Some(Ok((json!({"muda": d}), false))); } } }
                 let visto = self.online.as_ref().map_or_else(|| self.log.first().map_or(0, |l| l.n), |o| o.visto); let i = self.i; let igual = meu == novo; if !igual { novo.por(&mut self.lista[i]); }
                 self.online = Some(Online { dono: self.p().id.clone(), base: novo, visto }); if !igual { self.mudou(); } Ok((Value::Null, true)) }
             "mesaPuxar" => { let (meu, jogador) = (Alvo::de(self.p()), self.jogador()); let Some(o) = &mut self.online else { return Some(Ok((Value::Null, false))) }; let muda = meu.mudanca(&o.base); o.base = meu;
                 let rol: Vec<Value> = self.log.iter().filter(|l| l.n > o.visto).map(|l| json!({"titulo": l.titulo, "det": l.det})).rev().collect(); o.visto = self.log.first().map_or(o.visto, |l| l.n.max(o.visto)); Ok((json!({"muda": muda, "jogador": jogador, "rolagens": rol}), false)) }
-            "mesaSair" => { self.online = None; self.nuvem.sala.clear(); self.nuvem.guardar(&self.loja.pasta).map(|_| (Value::Null, true)) }
+            "mesaSair" => { self.fechar_visita(); self.online = None; self.nuvem.sala.clear(); self.nuvem.mestre.clear(); self.nuvem.guardar(&self.loja.pasta).map(|_| (Value::Null, true)) }
             "nuvemSair" => self.desligar_nuvem().map(|_| (Value::Null, true)),
             _ => return None,
         })

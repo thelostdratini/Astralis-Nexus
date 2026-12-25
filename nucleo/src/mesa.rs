@@ -5,7 +5,7 @@ use crate::dado::{self, Dado, Golpe, Rolagem};
 use crate::loja::{Anotado, Artefato, Config, Loja, NivelXp, Personagem};
 use crate::regras::{self, Reacao, Regras};
 use crate::textos::{inteiros, margem, mil, nm, nm4};
-use crate::{armas, turnos, atualizacao, poliedro, som, troca, visao, visoes};
+use crate::{armas, turnos, atualizacao, poliedro, som, troca, visoes};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -27,7 +27,7 @@ pub struct Mesa {
     set_antes: Option<(String, [Artefato; 5], [Artefato; 5])>, nova: Option<atualizacao::Nova>, pub celular: bool,
     /// Espadão: errou o último ataque; `true` quando o Memosprite acertou nele e a reação elemental já entrou
     errou: Option<bool>,
-    pub nuvem: crate::nuvem::Nuvem, pub online: Option<crate::nuvem::Online>,
+    pub nuvem: crate::nuvem::Nuvem, pub online: Option<crate::nuvem::Online>, /** a ficha de um jogador, aberta pelo mestre */ pub visita: Option<crate::mestre::Visita>,
 }
 
 /// limites e formato de cada campo de número
@@ -58,7 +58,7 @@ impl Mesa {
         if avisos.iter().any(|a| a.starts_with("As regras")) { cfg.regras = None; }
         if lista.is_empty() { lista.push(novo(&r)); } for p in &mut lista { ajustar(p, &r); }
         let i = lista.iter().position(|p| p.id == cfg.ultimo_id).unwrap_or(0);
-        let nuvem = crate::nuvem::Nuvem::abrir(&loja.pasta); let mut m = Mesa { nuvem, online: None, loja, cfg, r, lista, i, dado: Dado::default(), s: Status::default(), sm: Status::default(), log: Vec::new(), conta: 0, avisos, erro_salvar: None, sujo: None, disco: Disco::default(), hora: String::new(), set_antes: None, nova: None, errou: None, celular };
+        let nuvem = crate::nuvem::Nuvem::abrir(&loja.pasta); let _ = std::fs::remove_dir_all(crate::mestre::pasta(&loja.pasta)); let mut m = Mesa { nuvem, online: None, visita: None, loja, cfg, r, lista, i, dado: Dado::default(), s: Status::default(), sm: Status::default(), log: Vec::new(), conta: 0, avisos, erro_salvar: None, sujo: None, disco: Disco::default(), hora: String::new(), set_antes: None, nova: None, errou: None, celular };
         m.calcular(); Ok(m)
     }
     pub fn p(&self) -> &Personagem { &self.lista[self.i] }
@@ -329,7 +329,7 @@ impl Mesa {
     // ---- porta de entrada da tela
     pub fn api(&mut self, nome: &str, a: &Value) -> Result<Value, String> {
         if let Some(h) = a["hora"].as_str() { self.hora = h.chars().take(5).collect(); }
-        let r = self.disco.try_lock().ok().and_then(|mut d| d.take()); self.colher(r); if let Some(r) = self.mesa_online(nome, a) { let (x, tela) = r?; return if tela { self.resposta(x) } else { Ok(x) }; } let mut extra = Value::Null;
+        let r = self.disco.try_lock().ok().and_then(|mut d| d.take()); self.colher(r); if let Some(r) = self.na_visita(nome, a) { return r; } if let Some(r) = self.mesa_online(nome, a).or_else(|| self.mestre(nome, a)) { let (x, tela) = r?; return if tela { self.resposta(x) } else { Ok(x) }; } let mut extra = Value::Null;
         match nome {
             "estado" => { extra = json!({"avisos": std::mem::take(&mut self.avisos)}); }
             "corpos" => return Ok(poliedro::todos()),
@@ -440,7 +440,7 @@ impl Mesa {
         if nivel.is_some_and(|n| n != self.s.nivel as i64) { avisos.push("O nível mudou porque a tabela de níveis deste aparelho é diferente. Você pode acertar na aba Nível e XP."); }
         Ok(json!({"ok": true, "avisos": avisos}))
     }
-    fn resposta(&self, extra: Value) -> Result<Value, String> { Ok(json!({"v": visao::montar(self), "x": extra})) }
+    fn resposta(&self, extra: Value) -> Result<Value, String> { Ok(json!({"v": self.tela(), "x": extra})) }
     fn trocar_regras(&mut self, r: Regras) { self.r = r; for p in &mut self.lista { ajustar(p, &self.r); } self.mudou(); }
     pub fn guardar_nova(&mut self, n: Option<atualizacao::Nova>) { self.nova = n; }
     pub fn nova(&self) -> Option<atualizacao::Nova> { self.nova.clone() }

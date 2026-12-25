@@ -2,6 +2,14 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.9
+
+- Cargos na Mesa online: quem cria a mesa é o mestre, e quem entra com o código da mesa é jogador.
+- O mestre abre a ficha de qualquer jogador que esteja na mesa, vê todas as abas e muda o que quiser. A mudança aparece na hora para o jogador.
+- O jogador usa só a própria ficha, e um aviso aparece quando o mestre está com ela aberta.
+- O código do mestre serve para entrar como mestre em outro aparelho.
+- Mesas criadas antes desta versão não têm mestre: crie uma mesa nova.
+
 ## 2.8
 
 - Nova aba Mesa online: crie uma mesa, mande o código e jogue ao vivo. Todos veem a Vida, a Energia e as rolagens de cada um, e o alvo é o mesmo para todos.

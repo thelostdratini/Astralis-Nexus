@@ -111,3 +111,5 @@ input[type=checkbox] { width:15px; height:15px; margin:0; accent-color:var(--azu
 .exph { margin-top:12px; padding-top:10px; border-top:1px solid #A88B5766 } .exph .fila { margin-top:8px }
 .cod { letter-spacing:.06em; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text } input.codigo { flex:1 1 180px; width:auto; text-transform:uppercase } input.codigo::placeholder { color:#A39A8A }
 .jog { display:grid; grid-template-columns:42px 1fr; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid #A88B5766 } .jog:last-child { border:0 } .jog img { width:42px; height:42px; object-fit:contain } .jog .barra { margin-top:4px } .jog.fora { opacity:.55 }
+#visita { background:#2F3A5C; color:var(--claro); border-bottom:1px solid var(--ouro); padding:6px 18px; display:flex; gap:12px; align-items:center; justify-content:space-between; flex:none; font-weight:600 } #visita[hidden] { display:none } .visitando #lateral .dois,.visitando #lateral .salvar { display:none }
+@media (max-width:1000px) { #visita { padding:6px 12px; flex-wrap:wrap; font-size:14px } #visita button { flex:1 0 auto } }

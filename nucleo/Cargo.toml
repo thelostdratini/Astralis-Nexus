@@ -1,6 +1,6 @@
 [package]
 name = "nucleo"
-version = "2.8.0"
+version = "2.9.0"
 edition = "2021"
 description = "Regras, fichas, dados e som do Astralis Nexus"
 license = "MIT"

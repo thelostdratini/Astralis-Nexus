@@ -6,6 +6,7 @@ pub mod calc;
 pub mod dado;
 pub mod loja;
 pub mod mesa;
+pub mod mestre;
 pub mod nuvem;
 pub mod poliedro;
 pub mod regras;
