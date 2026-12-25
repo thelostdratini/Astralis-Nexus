@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Astralis Nexus",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "identifier": "app.astralis.nexus",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
     "windows": [],
-    "security": { "csp": "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" }
+    "security": { "csp": "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost wss://astralis-nexus.dratini.workers.dev" }
   },
-  "bundle": { "active": true, "targets": [], "icon": ["icons/icon.ico", "icons/icon.png"], "android": { "minSdkVersion": 26, "versionCode": 20700 } }
+  "bundle": { "active": true, "targets": [], "icon": ["icons/icon.ico", "icons/icon.png"], "android": { "minSdkVersion": 26, "versionCode": 20800 } }
 }

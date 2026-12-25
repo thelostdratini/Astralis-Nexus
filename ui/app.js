@@ -1,7 +1,7 @@
 // Telas do Astralis Nexus. As regras e as contas ficam no núcleo em Rust; aqui só se mostra e se pergunta.
 'use strict';
-const ABAS = ['Ficha', 'Personagem', 'Combate', 'Habilidades', 'Habilidades personalizadas', 'Memosprite', 'Set', 'Inventário', 'Nível e XP', 'Regras'];
-const CENA = { Ficha: 'mondstadt', Personagem: 'sumeru', Combate: 'inazuma', Habilidades: 'liyue', 'Habilidades personalizadas': 'liyue', Memosprite: 'sumeru', Set: 'inazuma', Inventário: 'mondstadt', 'Nível e XP': 'liyue', Regras: 'mondstadt' };
+const ABAS = ['Ficha', 'Personagem', 'Combate', 'Habilidades', 'Habilidades personalizadas', 'Memosprite', 'Set', 'Inventário', 'Nível e XP', 'Regras', 'Mesa online'];
+const CENA = { Ficha: 'mondstadt', Personagem: 'sumeru', Combate: 'inazuma', Habilidades: 'liyue', 'Habilidades personalizadas': 'liyue', Memosprite: 'sumeru', Set: 'inazuma', Inventário: 'mondstadt', 'Nível e XP': 'liyue', Regras: 'mondstadt', 'Mesa online': 'inazuma' };
 let V = null, pagina = 'Ficha', ligados = [], fixos = [], concluir = null, naMesa = [];
 const $ = id => document.getElementById(id), escreve = (e, t) => { t = String(t); if (e.textContent !== t) e.textContent = t; };
 
@@ -21,7 +21,7 @@ const agir = (nome, args) => api(nome, args).catch(e => perguntar(String(e), ['F
 function receber(v) {
   const antes = V; V = v; const refaz = !antes || antes.id !== v.id || chave(antes) !== chave(v) || pagina === 'Memosprite' && !v.memo.tem;
   if (v.erroSalvar && (!antes || antes.erroSalvar !== v.erroSalvar)) perguntar(v.erroSalvar, ['Fechar']);
-  if (refaz) { if (antes && antes.id !== v.id) { resultado = mesaAtaque = null; adiantar(); } montar(); } else for (const f of [...fixos, ...ligados]) f();
+  if (refaz) { if (antes && antes.id !== v.id) { resultado = mesaAtaque = null; adiantar(); } montar(); } else for (const f of [...fixos, ...ligados]) f(); depoisDeReceber();
 }
 // o que muda o desenho da página, e não só os números dela
 const chave = v => pagina === 'Nível e XP' ? String(v.nivel.linhas.length) : pagina === 'Habilidades' ? JSON.stringify(v.habilidades.map(x => [x.i, x.nome, x.tipo, x.custo])) : pagina === 'Habilidades personalizadas' ? v.personalizadas.join() : pagina === 'Inventário' ? v.itens.join() : '';
@@ -185,7 +185,7 @@ let medindo = 0; const medirLogo = () => { if (!medindo) medindo = requestAnimat
 
 // ---- páginas
 const PAGINAS = {
-  Ficha: pgFicha, Personagem: pgPersonagem, Combate: pgCombate, Habilidades: pgHabilidades, 'Habilidades personalizadas': pgPersonalizadas, Inventário: pgInventario, Memosprite: pgMemo, Set: pgSet, 'Nível e XP': pgNivel, Regras: pgRegras
+  Ficha: pgFicha, Personagem: pgPersonagem, Combate: pgCombate, Habilidades: pgHabilidades, 'Habilidades personalizadas': pgPersonalizadas, Inventário: pgInventario, Memosprite: pgMemo, Set: pgSet, 'Nível e XP': pgNivel, Regras: pgRegras, 'Mesa online': pgMesa
 };
 function pgPersonagem() { return cartao('Personagem', h('div.grade2', null, campo('Título:', entrada('titulo', 'Título')), campo('Nome:', entrada('nome', 'Nome')), campo('Arma:', escolha('arma', 'Arma')), campo('Idade:', entrada('idade', 'Idade')), campo('Classes:', escolha('classe', 'Classes')), campo('Sexo:', escolha('sexo', 'Sexo')), campo('Visão:', escolha('visao', 'Visão')), campo('Altura:', entrada('altura', 'Altura')))); }
 
@@ -318,13 +318,13 @@ function pgNivel() {
 function pgRegras() {
   const imp = async () => { const a = await escolherArquivo('.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if (a) agir('importar', { dados: await base64(a) }); }, p = t => h('div', { textContent: t });
   return h('div.cols.niv', null, h('div', null, cartao('Acerto', p('1.  O alvo rola o Desvio num d100. Se tirar o Desvio dele ou menos, ele desvia.'), p('2.  Você rola o acerto. A chance é 5% (base) + sua Precisão. Exemplo: 5% + 32% = 37%. Se o alvo desviou, tira o Desvio dele inteiro.'), dica('O Desvio base é 5%. A ficha rola de 0,1 a 100,0 para contar frações como 7,5%.')),
-    V.celular ? cartao('Seus arquivos', p('As fichas são salvas sozinhas dentro do aplicativo, neste celular. Se você desinstalar o Astralis, elas são apagadas.'), dica('Para levar uma ficha para outro aparelho, use Enviar ficha no menu.')) : cartao('Seus arquivos', p('As fichas são salvas sozinhas nesta pasta:'), h('div.rot', { textContent: V.cfg.pasta, style: 'font-size:13px;overflow-wrap:anywhere;margin-bottom:10px' }), bt('Abrir pasta', () => chamar('abrirPasta', {}).catch(() => { })), dica('Para levar uma ficha para outro aparelho, use Enviar ficha no menu.'))),
+    V.celular ? cartao('Seus arquivos', p('As fichas são salvas sozinhas dentro do aplicativo, neste celular. Se você desinstalar o Astralis, elas são apagadas.'), dica('Para levar uma ficha para outro aparelho, use Enviar ficha no menu ou Fichas na nuvem, na aba Mesa online.')) : cartao('Seus arquivos', p('As fichas são salvas sozinhas nesta pasta:'), h('div.rot', { textContent: V.cfg.pasta, style: 'font-size:13px;overflow-wrap:anywhere;margin-bottom:10px' }), bt('Abrir pasta', () => chamar('abrirPasta', {}).catch(() => { })), dica('Para levar uma ficha para outro aparelho, use Enviar ficha no menu ou Fichas na nuvem, na aba Mesa online.'))),
     h('div', null, cartao('Regras da planilha', texto('div', () => V.regras), dica('Mudou uma arma, reação ou habilidade na aba Atributo da planilha? Salve a planilha e importe aqui. A planilha não é alterada.'), h('div.fila', { style: 'margin-top:10px' }, bt('Importar da planilha', imp), bt('Voltar às regras originais', () => agir('originais')))), cartao('Como o dano é calculado', p('1.  Dados da arma + (Ataque, Maestria ou os dois) × Rank.'), p('2.  Se acertou, rola de novo. Tirou até a taxa de Crítico, multiplica o dano por 1 + Dano Crítico (50% = × 1,5).'), p('3.  Soma o dano da reação, que não aumenta com o crítico.'), p('4.  Subtrai a Defesa do alvo. Se a Divergência deixar a Defesa negativa, o que passar de 0 soma no dano.'), dica('Divergência: tira 25 × o seu nível da Defesa do alvo. Dano que ignora Resistências e Dano de Ruptura não podem ser reduzidos por nada.'))));
 }
 
 // ---- abrir
 (async () => {
-  try { const [corpos, o] = await Promise.all([chamar('corpos', {}), chamar('estado', {})]); Dados.corpos(corpos); V = o.v; moldura(); montar(); janela('pronta'); adiantar(); folga(() => Object.values(CENA).forEach(cena)); if (o.x.avisos.length) perguntar(o.x.avisos.join('\n'), ['Fechar']); if (nativo) procurarAtualizacao(false); }
+  try { const [corpos, o] = await Promise.all([chamar('corpos', {}), chamar('estado', {})]); Dados.corpos(corpos); V = o.v; moldura(); montar(); janela('pronta'); adiantar(); folga(() => Object.values(CENA).forEach(cena)); if (o.x.avisos.length) perguntar(o.x.avisos.join('\n'), ['Fechar']); if (nativo) procurarAtualizacao(false); ligarOnline(); }
   catch (e) { document.body.replaceChildren(h('div.janelinha', null, h('div', { textContent: 'Não consegui abrir o programa.\n' + e }))); throw e; }
   addEventListener('resize', medirLogo); addEventListener('pointerdown', () => Dados.preparar(() => chamar('sons', {})), true);
   addEventListener("popstate", e => { if ($("tudo").classList.contains("aberto") && pagina !== (e.state && e.state.p || "Ficha")) { gaveta(false); history.pushState({ p: pagina }, ""); return; } gaveta(false); ir(e.state && e.state.p || 'Ficha', true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (document.activeElement) document.activeElement.blur(); terminar(); api('pausa'); } });

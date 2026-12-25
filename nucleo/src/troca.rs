@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 const RUIM: &str = "Este arquivo não é uma ficha do Astralis Nexus. Use o arquivo criado pelo botão Enviar ficha.";
 pub const MAXIMO: usize = 120 << 20;
 
-fn imagens(p: &mut Personagem) -> Vec<&mut String> { let mut l = vec![&mut p.retrato, &mut p.arma_imagem, &mut p.memo_imagem]; l.extend(p.set_imagens.iter_mut()); l }
+pub(crate) fn imagens(p: &mut Personagem) -> Vec<&mut String> { let mut l = vec![&mut p.retrato, &mut p.arma_imagem, &mut p.memo_imagem]; l.extend(p.set_imagens.iter_mut()); l }
 
 pub fn criar(loja: &Loja, p: &Personagem, nivel: i32) -> Vec<u8> {
     let mut im = Map::new(); for n in imagens(&mut p.clone()) { if !n.is_empty() { if let Some(b) = loja.imagem(n) { im.insert(n.clone(), json!(B64.encode(b))); } } }

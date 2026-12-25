@@ -26,13 +26,20 @@ No Android funciona do mesmo jeito a partir da versão 2.7. Na primeira vez, o c
 
 Quem ainda tem a 1.1, 1.2 ou 1.3 precisa baixar a 1.4 à mão uma vez. Depois disso, volta a ser automático.
 
-Para isso, o programa lê o arquivo `versao.txt` da última [release](https://github.com/thelostdratini/Astralis-Nexus/releases). Nenhum dado das fichas é enviado.
+Para isso, o programa lê o arquivo `versao.txt` da última [release](https://github.com/thelostdratini/Astralis-Nexus/releases). Nenhum dado das fichas é enviado para isso.
 
 ## Onde ficam as fichas
 
-As fichas são salvas sozinhas em `Documentos\Astralis Nexus`. Elas ficam só no seu computador.
+As fichas são salvas sozinhas em `Documentos\Astralis Nexus`. Elas ficam só no seu computador, a não ser que você ligue a **Mesa online** ou as **Fichas na nuvem**.
 
 No Android, ficam dentro do aplicativo e são apagadas se ele for desinstalado. As fichas do celular e do computador são separadas. Para levar uma ficha de um para o outro, use **Enviar ficha** e **Receber ficha** no menu.
+
+## Mesa online e fichas na nuvem
+
+Ficam na aba **Mesa online**, são opcionais e não pedem cadastro: quem tem o código entra.
+
+- **Mesa:** quem cria manda o código de 8 letras e números. O servidor guarda o alvo, as últimas rolagens e, de cada jogador, nome, nível, classe, arma, Vida e Energia. A mesa some depois de 30 dias parada.
+- **Fichas na nuvem:** guarda as fichas, as imagens, a tabela de níveis e as regras importadas. Quem tem o código de 20 letras e números abre, muda e apaga as fichas, e um código perdido não pode ser recuperado. **Apagar tudo da nuvem** remove tudo do servidor.
 
 ## O que tem
 
@@ -67,6 +74,15 @@ cargo tauri android build --apk --target aarch64 armv7
 
 Sem a chave do projeto (`ASTRALIS_CHAVE` e `ASTRALIS_SENHA`), o app sai com a assinatura de teste e não atualiza por cima do publicado.
 
+O servidor fica em `servidor/` e roda no Cloudflare Workers. Para testar no computador, com o Node.js e o Wrangler, dentro de `servidor`:
+
+```
+wrangler dev --port 8787
+node testes/servidor.mjs http://127.0.0.1:8787 limite
+```
+
+Com ele rodando, `ASTRALIS_SERVIDOR=http://127.0.0.1:8787` faz o programa e o teste `nuvem` usarem o servidor local. Para publicar: `wrangler deploy`.
+
 O executável e o app não ficam no repositório. Para lançar uma versão:
 
 1. Mude a `version` em `nucleo/Cargo.toml` e `src-tauri/Cargo.toml`, e também a `version` e o `versionCode` em `src-tauri/tauri.conf.json`.
@@ -80,6 +96,7 @@ O executável e o app não ficam no repositório. Para lançar uma versão:
 | `ui/` | telas, cenários e ícones |
 | `src-tauri/` | janela do Windows e app de Android |
 | `testes/` | testes das telas |
+| `servidor/` | mesa online e fichas na nuvem, no Cloudflare |
 
 ## Licença
 

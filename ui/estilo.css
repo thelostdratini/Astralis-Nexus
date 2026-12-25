@@ -109,3 +109,5 @@ input[type=checkbox] { width:15px; height:15px; margin:0; accent-color:var(--azu
 .efe .marcas { grid-column:1/-1; display:flex; gap:8px; flex-wrap:wrap } .nota { background:#FFFDF6; border:1px solid #A88B57; border-left-width:5px; border-radius:8px; padding:8px 12px; margin-top:8px; font-weight:600 }
 .pas { margin-bottom:6px } .agil { margin-top:8px }
 .exph { margin-top:12px; padding-top:10px; border-top:1px solid #A88B5766 } .exph .fila { margin-top:8px }
+.cod { letter-spacing:.06em; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text } input.codigo { flex:1 1 180px; width:auto; text-transform:uppercase } input.codigo::placeholder { color:#A39A8A }
+.jog { display:grid; grid-template-columns:42px 1fr; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid #A88B5766 } .jog:last-child { border:0 } .jog img { width:42px; height:42px; object-fit:contain } .jog .barra { margin-top:4px } .jog.fora { opacity:.55 }

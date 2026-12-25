@@ -129,7 +129,7 @@ impl Loja {
     pub fn arq(&self, id: &str) -> PathBuf { self.pasta.join("Personagens").join(format!("{}.xml", nome_seguro(id))) }
     fn config(&self) -> PathBuf { self.pasta.join("config.xml") }
     /// grava ao lado e só depois troca, guardando a cópia anterior em .bak
-    fn gravar(arq: &Path, x: &str) -> io::Result<()> {
+    pub(crate) fn gravar(arq: &Path, x: &str) -> io::Result<()> {
         let com = |f: &str| { let mut n = arq.as_os_str().to_owned(); n.push(f); PathBuf::from(n) };
         let tmp = com(".tmp"); { use io::Write; let mut f = fs::File::create(&tmp)?; f.write_all(x.as_bytes())?; f.sync_all()?; }
         if arq.exists() { fs::copy(arq, com(".bak"))?; } fs::rename(&tmp, arq)
@@ -153,6 +153,8 @@ impl Loja {
         let ext = match bytes { [0x89, b'P', b'N', b'G', ..] => "png", [0xFF, 0xD8, ..] => "jpg", [b'G', b'I', b'F', ..] => "gif", [b'B', b'M', ..] => "bmp", _ => return Err("Não consegui abrir essa imagem.".into()) };
         let n = format!("{}.{ext}", novo_id()); fs::write(self.pasta.join("Imagens").join(&n), bytes).map_err(|e| format!("Não consegui guardar a imagem. {e}"))?; Ok(n)
     }
+    /// a imagem veio da nuvem com o nome que a ficha já usa
+    pub fn guardar_com_nome(&self, nome: &str, bytes: &[u8]) -> Result<(), String> { let n = nome_seguro(nome); if n != nome || n.is_empty() || !matches!(n.rsplit('.').next(), Some("png" | "jpg" | "gif" | "bmp")) { return Ok(()); } fs::write(self.pasta.join("Imagens").join(n), bytes).map_err(|e| format!("Não consegui guardar a imagem. {e}")) }
     pub fn imagem(&self, nome: &str) -> Option<Vec<u8>> { let n = nome_seguro(nome); if n.is_empty() { None } else { fs::read(self.pasta.join("Imagens").join(n)).ok() } }
 }
 /// só o nome do arquivo, sem pasta

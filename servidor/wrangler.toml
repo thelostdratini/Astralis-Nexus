@@ -1,0 +1,33 @@
+name = "astralis-nexus"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "SALAS"
+class_name = "Sala"
+
+[[durable_objects.bindings]]
+name = "COFRES"
+class_name = "Cofre"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala", "Cofre"]
+
+# por aparelho (endereço de internet): criar é raro, entrar com código errado também
+[[ratelimits]]
+name = "CRIAR"
+namespace_id = "7001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "ENTRAR"
+namespace_id = "7002"
+simple = { limit = 40, period = 60 }
+
+[[ratelimits]]
+name = "USAR"
+namespace_id = "7003"
+simple = { limit = 600, period = 60 }

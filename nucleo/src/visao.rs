@@ -54,7 +54,7 @@ pub fn montar(m: &Mesa) -> Value {
     let conta = match s.status_dano.as_str() { "Ataque" => format!("{} de Ataque", nm(s.ataque)), "Maestria Elemental" => format!("{} de Maestria", nm(s.maestria)), _ => format!("({} de Ataque + {} de Maestria)", nm(s.ataque), nm(s.maestria)) };
     let com = calc::chance_acerto(s.precisao + m.acerto_marcas(), p.alvo_desvio); let rolagem_arma = rolagem(&calc::dados_arma(p), s, esc);
     json!({
-        "versao": atualizacao::curta(atualizacao::VERSAO), "celular": m.celular, "erroSalvar": m.erro_salvar,
+        "nuvem": {"codigo": m.nuvem.codigo, "sala": m.nuvem.sala}, "versao": atualizacao::curta(atualizacao::VERSAO), "celular": m.celular, "erroSalvar": m.erro_salvar,
         "cfg": {"som": m.cfg.som, "bordas": m.cfg.bordas, "pasta": m.loja.pasta.display().to_string()},
         "nomes": m.lista.iter().map(Mesa::nome_de).collect::<Vec<_>>(), "atual": m.i, "id": p.id, "campos": campos, "dicas": dicas,
         "escolhas": {"arma": p.arma, "classe": p.classe, "visao": p.visao, "sexo": p.sexo, "rank": p.rank, "tipoDano": s.status_dano, "alvoElemento": if p.alvo_elemento.is_empty() { "Nenhum" } else { &p.alvo_elemento }},

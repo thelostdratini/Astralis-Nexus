@@ -6,6 +6,7 @@ pub mod calc;
 pub mod dado;
 pub mod loja;
 pub mod mesa;
+pub mod nuvem;
 pub mod poliedro;
 pub mod regras;
 pub mod som;
@@ -23,6 +24,7 @@ use std::sync::{Mutex, MutexGuard};
 pub fn trancar(m: &Mutex<Mesa>) -> MutexGuard<'_, Mesa> { m.lock().unwrap_or_else(|e| e.into_inner()) }
 /// pedidos da tela; a internet é consultada sem prender o resto
 pub fn chamar(m: &Mutex<Mesa>, nome: &str, args: &Value) -> Result<Value, String> {
+    if let Some(r) = nuvem::chamar(m, nome, args) { return r; }
     if nome != "procurar" { return trancar(m).api(nome, args); }
     let n = atualizacao::procurar()?; let r = atualizacao::json(&n); trancar(m).guardar_nova(n); Ok(if r.is_null() { json!({}) } else { r })
 }

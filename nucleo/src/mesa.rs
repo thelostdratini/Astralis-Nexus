@@ -27,6 +27,7 @@ pub struct Mesa {
     set_antes: Option<(String, [Artefato; 5], [Artefato; 5])>, nova: Option<atualizacao::Nova>, pub celular: bool,
     /// Espadão: errou o último ataque; `true` quando o Memosprite acertou nele e a reação elemental já entrou
     errou: Option<bool>,
+    pub nuvem: crate::nuvem::Nuvem, pub online: Option<crate::nuvem::Online>,
 }
 
 /// limites e formato de cada campo de número
@@ -57,7 +58,7 @@ impl Mesa {
         if avisos.iter().any(|a| a.starts_with("As regras")) { cfg.regras = None; }
         if lista.is_empty() { lista.push(novo(&r)); } for p in &mut lista { ajustar(p, &r); }
         let i = lista.iter().position(|p| p.id == cfg.ultimo_id).unwrap_or(0);
-        let mut m = Mesa { loja, cfg, r, lista, i, dado: Dado::default(), s: Status::default(), sm: Status::default(), log: Vec::new(), conta: 0, avisos, erro_salvar: None, sujo: None, disco: Disco::default(), hora: String::new(), set_antes: None, nova: None, errou: None, celular };
+        let nuvem = crate::nuvem::Nuvem::abrir(&loja.pasta); let mut m = Mesa { nuvem, online: None, loja, cfg, r, lista, i, dado: Dado::default(), s: Status::default(), sm: Status::default(), log: Vec::new(), conta: 0, avisos, erro_salvar: None, sujo: None, disco: Disco::default(), hora: String::new(), set_antes: None, nova: None, errou: None, celular };
         m.calcular(); Ok(m)
     }
     pub fn p(&self) -> &Personagem { &self.lista[self.i] }
@@ -74,11 +75,14 @@ impl Mesa {
     pub fn pode_desfazer_set(&self) -> bool { self.set_antes.as_ref().is_some_and(|(id, depois, _)| *id == self.p().id && *depois == self.p().artefatos) }
 
     fn calcular(&mut self) {
+        self.alinhar();
         let p = &self.lista[self.i]; let puro = calc::status(p, &self.r, calc::nivel(&self.cfg.niveis, p.xp)); self.s = calc::com_bonus(&puro, p); self.sm = calc::memosprite(&puro);
         let (v, e, m) = (self.s.vida_max(), self.s.energia_max(), self.sm.vida_max()); let p = self.pm();
         p.vida_perdida = lim(p.vida_perdida, 0, v.max(0)); p.energia_gasta = lim(p.energia_gasta, 0, e.max(0)); p.memo_vida_perdida = lim(p.memo_vida_perdida, 0, m.max(0));
     }
-    fn mudou(&mut self) { self.calcular(); self.sujo.get_or_insert_with(Instant::now); }
+    /// a lista de fichas mudou por fora (nuvem)
+    pub(crate) fn refazer(&mut self) { if let Some(o) = &mut self.online { o.dono.clear(); } self.errou = None; self.mudou(); }
+    pub(crate) fn mudou(&mut self) { self.calcular(); self.sujo.get_or_insert_with(Instant::now); }
     fn anotar(&mut self, titulo: String, det: String) { self.conta += 1; self.log.insert(0, Linha { n: self.conta, hora: self.hora.clone(), titulo, det }); self.log.truncate(60); }
 
     // ---- salvar
@@ -325,7 +329,7 @@ impl Mesa {
     // ---- porta de entrada da tela
     pub fn api(&mut self, nome: &str, a: &Value) -> Result<Value, String> {
         if let Some(h) = a["hora"].as_str() { self.hora = h.chars().take(5).collect(); }
-        let r = self.disco.try_lock().ok().and_then(|mut d| d.take()); self.colher(r); let mut extra = Value::Null;
+        let r = self.disco.try_lock().ok().and_then(|mut d| d.take()); self.colher(r); if let Some(r) = self.mesa_online(nome, a) { let (x, tela) = r?; return if tela { self.resposta(x) } else { Ok(x) }; } let mut extra = Value::Null;
         match nome {
             "estado" => { extra = json!({"avisos": std::mem::take(&mut self.avisos)}); }
             "corpos" => return Ok(poliedro::todos()),
@@ -408,7 +412,7 @@ impl Mesa {
             "tirarImagem" => { let c = txt(a, "campo")?.to_string(); self.imagem_mut(&c).ok_or("Lugar desconhecido.")?.clear(); self.mudou(); }
             "trocar" => { let i = indice(a, "i", self.lista.len())?; self.exigir_salvo()?; self.errou = None; self.i = i; self.mudou(); }
             "novo" => { self.exigir_salvo()?; self.errou = None; let p = novo(&self.r); self.lista.push(p); self.i = self.lista.len() - 1; self.calcular(); self.salvar(); }
-            "excluir" => { if !self.salvar() { return Err(self.erro_salvar.clone().unwrap_or_default()); } self.loja.excluir(&self.p().id).map_err(|e| format!("Não consegui excluir.\n{e}"))?; let i = self.i; self.lista.remove(i); if self.lista.is_empty() { self.lista.push(novo(&self.r)); } self.i = 0; self.calcular(); self.salvar(); }
+            "excluir" => { if !self.salvar() { return Err(self.erro_salvar.clone().unwrap_or_default()); } self.loja.excluir(&self.p().id).map_err(|e| format!("Não consegui excluir.\n{e}"))?; if self.nuvem.itens.contains_key(&self.p().id) { let id = self.p().id.clone(); self.nuvem.apagar.push(id); self.nuvem.guardar(&self.loja.pasta)?; } let i = self.i; self.lista.remove(i); if self.lista.is_empty() { self.lista.push(novo(&self.r)); } self.i = 0; self.calcular(); self.salvar(); }
             "exportar" => { let p = self.p(); return Ok(json!({"nome": troca::nome_do_arquivo(&p.nome), "dados": B64.encode(troca::criar(&self.loja, p, self.s.nivel))})); }
             "receber" => extra = self.receber(txt(a, "dados")?, a["modo"].as_str())?,
             "salvar" => { let ok = self.salvar(); extra = json!({"ok": ok}); }
@@ -442,8 +446,8 @@ impl Mesa {
     pub fn nova(&self) -> Option<atualizacao::Nova> { self.nova.clone() }
 }
 fn comuns(r: &Rolagem) -> Vec<Value> { r.dados.iter().take(12).map(|(f, v, _)| json!({"faces": f, "valor": v, "final": v.to_string(), "cor": null, "base": "#35508C"})).collect() }
-fn novo(r: &Regras) -> Personagem { let mut p = Personagem { arma: r.armas[0].clone(), visao: r.visoes[0].clone(), classe: r.classes[0].clone(), rank: r.ranks[r.ranks.len() - 1].clone(), desvio_base: true, ..Default::default() }; ajustar(&mut p, r); p }
-fn ajustar(p: &mut Personagem, r: &Regras) {
+pub(crate) fn novo(r: &Regras) -> Personagem { let mut p = Personagem { arma: r.armas[0].clone(), visao: r.visoes[0].clone(), classe: r.classes[0].clone(), rank: r.ranks[r.ranks.len() - 1].clone(), desvio_base: true, ..Default::default() }; ajustar(&mut p, r); p }
+pub(crate) fn ajustar(p: &mut Personagem, r: &Regras) {
     p.xp = p.xp.max(0);
     if !p.desvio_base { p.desvio_base = true; if p.alvo_desvio == 0.0 { p.alvo_desvio = 0.05; } } calc::arrumar(p);
     if !r.linha_arma.contains_key(&p.arma) { p.arma = r.armas[0].clone(); } if !r.bonus_classe.contains_key(&p.classe) { p.classe = r.classes[0].clone(); } if !r.visoes.contains(&p.visao) { p.visao = r.visoes[0].clone(); }

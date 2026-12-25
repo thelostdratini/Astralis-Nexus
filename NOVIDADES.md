@@ -2,6 +2,13 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 2.8
+
+- Nova aba Mesa online: crie uma mesa, mande o código e jogue ao vivo. Todos veem a Vida, a Energia e as rolagens de cada um, e o alvo é o mesmo para todos.
+- Fichas na nuvem: guarde as fichas e as imagens no servidor e use as mesmas no PC e no celular, com um código só seu.
+- Se a mesma ficha mudar em dois aparelhos, as duas versões são guardadas.
+- As duas coisas são opcionais. Sem ligar nenhuma, nada da ficha sai do aparelho.
+
 ## 2.7
 
 - Para Windows e Android. O celular recebe de uma vez as novidades da 2.5, da 2.6 e da 2.7.
