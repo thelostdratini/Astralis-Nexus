@@ -1,5 +1,5 @@
 //! O estado do programa aberto e tudo o que dá para fazer com ele.
-use crate::loja::{EXP_HAB, EXP_MAX};
+use crate::loja::{DINHEIRO_MAX, EXP_HAB, EXP_MAX};
 use crate::calc::{self, arred, lim, Status};
 use crate::dado::{self, Dado, Golpe, Rolagem};
 use crate::loja::{Anotado, Artefato, Config, Loja, NivelXp, Personagem};
@@ -62,7 +62,7 @@ impl Mesa {
         m.calcular(); Ok(m)
     }
     pub fn p(&self) -> &Personagem { &self.lista[self.i] }
-    fn pm(&mut self) -> &mut Personagem { &mut self.lista[self.i] }
+    pub(crate) fn pm(&mut self) -> &mut Personagem { &mut self.lista[self.i] }
     pub fn nome_de(p: &Personagem) -> String { let n = p.nome.trim(); if n.is_empty() { "Sem nome".into() } else { n.into() } }
     pub fn nome_memo(&self) -> String { let n = self.p().memo_nome.trim(); if n.is_empty() { "Memosprite".into() } else { n.into() } }
     pub fn tem_memo(&self) -> bool { self.p().classe == "Recordação" }
@@ -111,7 +111,7 @@ impl Mesa {
             "alvoDesvio" => (pct(0.0, 1.0), p.alvo_desvio), "alvoVida" => (int(0.0, 9999999.0), p.alvo_vida as f64), "alvoVidaMax" => (int(0.0, 9999999.0), p.alvo_vida_max as f64), "alvoDefesa" => (int(0.0, 999999.0), p.alvo_defesa as f64),
             "bonusAtaque" => (B, p.bonus_ataque), "bonusMaestria" => (B, p.bonus_maestria), "bonusDefesa" => (B, p.bonus_defesa),
             "bonusPrecisao" => (BP, p.bonus_precisao), "bonusCritico" => (BP, p.bonus_critico), "bonusDesvio" => (BP, p.bonus_desvio), "bonusDanoCritico" => (BP, p.bonus_dano_critico), "bonusDano" => (BP, p.bonus_dano),
-            "artTotal" => (int(0.0, 9999.0), p.artefatos.get(k)?.total as f64), "itemQtd" => (int(0.0, 999999.0), p.itens.iter().find(|x| x.num == k)?.quantidade as f64), "pontosIniciais" => (int(0.0, 1000.0), self.cfg.pontos_iniciais as f64),
+            "artTotal" => (int(0.0, 9999.0), p.artefatos.get(k)?.total as f64), "itemQtd" => (int(0.0, 999999.0), p.itens.iter().find(|x| x.num == k)?.quantidade as f64), "dinheiro" => (Campo { milhar: true, ..int(0.0, DINHEIRO_MAX as f64) }, p.dinheiro as f64), "pontosIniciais" => (int(0.0, 1000.0), self.cfg.pontos_iniciais as f64),
             "nivelXp" => (Campo { milhar: true, ..int(0.0, 1e8) }, self.cfg.niveis.get(k)?.xp as f64), "nivelPontos" => (int(0.0, 1000.0), self.cfg.niveis.get(k)?.pontos as f64),
             _ => return None,
         })
@@ -119,7 +119,7 @@ impl Mesa {
     fn gravar_numero(&mut self, nome: &str, v: f64) {
         let (n, k) = match nome.split_once('.') { Some((n, k)) => (n, k.parse::<usize>().unwrap_or(0)), None => (nome, 0) }; let i = v as i32;
         match n { "pontosIniciais" => self.cfg.pontos_iniciais = i, "nivelXp" => self.cfg.niveis[k].xp = i, "nivelPontos" => self.cfg.niveis[k].pontos = i, _ => { let p = self.pm(); match n {
-            "atributo" => p.atributos[k] = i, "atri" => p.atri = v, "alvoDesvio" => p.alvo_desvio = v, "alvoVida" => { p.alvo_vida = i; p.alvo_vida_max = if p.alvo_efeitos.is_empty() { i } else { p.alvo_vida_max.max(i) }; } "alvoVidaMax" => p.alvo_vida_max = i, "alvoDefesa" => p.alvo_defesa = i, "artTotal" => p.artefatos[k].total = i, "itemQtd" => if let Some(x) = p.itens.iter_mut().find(|x| x.num == k) { x.quantidade = i },
+            "atributo" => p.atributos[k] = i, "atri" => p.atri = v, "alvoDesvio" => p.alvo_desvio = v, "alvoVida" => { p.alvo_vida = i; p.alvo_vida_max = if p.alvo_efeitos.is_empty() { i } else { p.alvo_vida_max.max(i) }; } "alvoVidaMax" => p.alvo_vida_max = i, "alvoDefesa" => p.alvo_defesa = i, "artTotal" => p.artefatos[k].total = i, "dinheiro" => p.dinheiro = i, "itemQtd" => if let Some(x) = p.itens.iter_mut().find(|x| x.num == k) { x.quantidade = i },
             "bonusAtaque" => p.bonus_ataque = v, "bonusMaestria" => p.bonus_maestria = v, "bonusDefesa" => p.bonus_defesa = v, "bonusPrecisao" => p.bonus_precisao = v, "bonusCritico" => p.bonus_critico = v, "bonusDesvio" => p.bonus_desvio = v, "bonusDanoCritico" => p.bonus_dano_critico = v, "bonusDano" => p.bonus_dano = v, _ => {} } } }
         self.mudou();
     }
@@ -127,7 +127,7 @@ impl Mesa {
         let (n, k) = nome.split_once('.')?; let k: usize = k.parse().ok()?; let l = if n.starts_with("hab") { &mut p.personalizadas } else { &mut p.itens }; let x = l.iter_mut().find(|x| x.num == k)?;
         match n { "habNome" | "itemNome" => &mut x.nome, "habDescricao" | "itemDescricao" => &mut x.descricao, _ => return None }
     } }) }
-    fn imagem_mut(&mut self, nome: &str) -> Option<&mut String> { let p = self.pm(); Some(match nome { "retrato" => &mut p.retrato, "arma" => &mut p.arma_imagem, "memo" => &mut p.memo_imagem, _ => p.set_imagens.get_mut(nome.strip_prefix("set.")?.parse::<usize>().ok()?)? }) }
+    fn imagem_mut(&mut self, nome: &str) -> Option<&mut String> { let p = self.pm(); Some(match nome { "retrato" => &mut p.retrato, "arma" => &mut p.arma_imagem, "memo" => &mut p.memo_imagem, _ if nome.starts_with("item.") => { let k: usize = nome[5..].parse().ok()?; &mut p.itens.iter_mut().find(|x| x.num == k)?.imagem } _ => p.set_imagens.get_mut(nome.strip_prefix("set.")?.parse::<usize>().ok()?)? }) }
 
     /// escreve num campo; Ok(false) quando o texto ainda não vale e o campo fica vermelho. `fim`: a pessoa saiu do campo, e vazio vale zero
     fn escrever(&mut self, nome: &str, t: &str, fim: bool) -> Result<bool, String> {
@@ -390,6 +390,11 @@ impl Mesa {
                 if nome == "anotarNovo" { if l.len() >= 300 { return Err("A lista está cheia: o limite é 300.".into()); } let x = Anotado::default(); extra = json!({"num": x.num}); l.push(x); } else { let k = num(a, "num")?; let volta: i32 = l.iter().filter(|x| x.num as i64 == k).map(|x| x.exp).sum(); l.retain(|x| x.num as i64 != k); let p = self.pm(); p.exp_hab = lim(p.exp_hab + volta, 0, EXP_MAX); } self.mudou();
             }
             "itemPasso" => { let (k, d) = (num(a, "num")?, num(a, "d")?.signum() as i32); if let Some(x) = self.pm().itens.iter_mut().find(|x| x.num as i64 == k) { x.quantidade = lim(x.quantidade + d, 0, 999_999); } self.mudou(); }
+            "estoque" => return Ok(self.estoque()),
+            "estoqueTirar" | "estoqueSalvar" | "estoqueApagar" | "estoqueImagem" => return self.mexer_estoque(nome, a),
+            "estoqueCopia" => extra = self.por_copia(a)?,
+            "estoqueItem" => { let c = self.copia_do_estoque(a)?; extra = self.por_copia(&c)?; }
+            "dinheiroPasso" => { let d = num(a, "d")?.signum() as i32; let p = self.pm(); p.dinheiro = lim(p.dinheiro + d, 0, DINHEIRO_MAX); self.mudou(); }
             "xp" => { let n = num(a, "n")?; if n == 0 || n.abs() > 10_000_000 { return Err("Quantidade de XP inválida.".into()); } let antes = self.s.nivel;
                 // tirar XP para no começo do nível atual: nunca fica abaixo de 0 nem volta de nível
                 let piso = if n > 0 { 0 } else { self.cfg.niveis.iter().find(|x| x.nivel == antes).map_or(0, |x| x.xp).max(0) }; let p = self.pm(); p.xp = lim(p.xp + n as i32, piso.min(p.xp.max(0)), 100_000_000); self.mudou(); if self.s.nivel > antes { self.anotar(format!("Subiu para o nível {}", self.s.nivel), String::new()); } }

@@ -1,9 +1,11 @@
 //! Tudo o que o Astralis Nexus sabe fazer sem depender de janela ou de sistema:
 //! a tela só mostra o que o núcleo manda e devolve o que a pessoa fez.
+#![recursion_limit = "256"]
 pub mod armas;
 pub mod atualizacao;
 pub mod calc;
 pub mod dado;
+pub mod estoque;
 pub mod loja;
 pub mod mesa;
 pub mod mestre;

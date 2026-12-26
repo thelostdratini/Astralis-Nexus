@@ -36,6 +36,13 @@ fn mestre_muda_e_nada_se_perde() {
     // dano do mestre e do jogador ao mesmo tempo somam; campos diferentes não se apagam
     faz(&m, "ajuste", json!({"alvo": "vida", "n": -10})); faz(&b, "ajuste", json!({"alvo": "vida", "n": -7})); poe(&b, "idade", "20"); poe(&m, "altura", "1,70"); let x = chega(&m, &b); assert_eq!(x["muda"]["soma"]["VidaPerdida"], 10, "o que o mestre mudou sai primeiro: {x}"); faz(&b, "mesaMudar", x); chega(&m, &b);
     for s in [trancar(&b).p().clone(), trancar(&m).visita.as_ref().unwrap().mesa.p().clone()] { assert_eq!((s.vida_perdida, s.idade.as_str(), s.altura.as_str()), (17, "20", "1,70")); }
+    // na ficha do jogador, o mestre alcança o estoque inteiro; o jogador, não
+    let todos = nucleo::estoque::itens().len(); assert_eq!(chamar(&m, "estoque", &json!({})).unwrap().as_array().unwrap().len(), todos); assert!(chamar(&b, "estoque", &json!({})).unwrap().as_array().unwrap().len() < todos);
+    // um item criado pelo mestre vai com a foto para a mochila do jogador, e o estoque continua só no aparelho do mestre
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="; let l = chamar(&m, "estoqueSalvar", &json!({"nome": "Coroa", "tag": "Mestre", "dados": png})).unwrap(); let meu = l.as_array().unwrap().last().unwrap().clone(); assert_eq!(chamar(&m, "estoqueImagem", &json!({"nome": meu["imagem"]})).unwrap(), png);
+    faz(&m, "estoqueItem", json!({"i": meu["i"], "n": 2})); let x = manda(&m, &b); assert!(x["muda"]["por"]["Inventario"].as_str().unwrap().contains(meu["imagem"].as_str().unwrap())); assert_eq!(trancar(&b).p().itens.last().map(|x| (x.nome.clone(), x.quantidade)), Some(("Coroa".into(), 2))); assert!(trancar(&m).visita.as_ref().unwrap().mesa.loja.imagem(meu["imagem"].as_str().unwrap()).is_some()); assert!(!trancar(&b).loja.pasta.join("estoque.json").exists()); { let k = trancar(&m).visita.as_ref().unwrap().mesa.p().itens.last().unwrap().num; faz(&m, "anotarApagar", json!({"lista": "item", "num": k})); manda(&m, &b); }
+    // o dinheiro que o mestre dá e o que o jogador gasta somam
+    poe(&b, "dinheiro", "100"); chega(&m, &b); for _ in 0..5 { faz(&m, "dinheiroPasso", json!({"d": 1})); } faz(&b, "dinheiroPasso", json!({"d": -1})); let x = chega(&m, &b); faz(&b, "mesaMudar", x); chega(&m, &b); assert_eq!((trancar(&b).p().dinheiro, trancar(&m).visita.as_ref().unwrap().mesa.p().dinheiro), (104, 104));
     // apagar um item e esvaziar a lista também passa
     for _ in 0..2 { let k = trancar(&m).visita.as_ref().unwrap().mesa.p().itens[0].num; faz(&m, "anotarApagar", json!({"lista": "item", "num": k})); } manda(&m, &b); assert!(trancar(&b).p().itens.is_empty());
     // a rolagem feita pelo mestre conta no alvo da mesa

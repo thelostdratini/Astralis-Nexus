@@ -1,6 +1,6 @@
 // As fichas de uma pessoa, guardadas por código. Cada ficha tem uma versão: só troca quem conhece a última, então um aparelho nunca apaga o que o outro fez.
 import { DurableObject } from 'cloudflare:workers';
-const DIA = 86400000, FICHAS = 200, FICHA = 1500000, IMAGEM = 12 << 20, PEDACO = 1 << 20, TOTAL = 150 << 20;
+const DIA = 86400000, FICHAS = 200, FICHA = 1500000, IMAGEM = 12 << 20, PEDACO = 1 << 20, IMAGENS = 400 /* por ficha: as 8 dela e uma por item */, TOTAL = 150 << 20;
 const erro = (cod, texto, mais) => Response.json({ erro: texto, ...mais }, { status: cod });
 
 export class Cofre extends DurableObject {
@@ -30,13 +30,13 @@ export class Cofre extends DurableObject {
         let b; try { b = await req.json(); } catch { return erro(400, 'Pedido inválido.'); } const atual = this.linha(qual), versao = atual ? atual.versao : 0;
         if (b.base !== versao) return erro(409, 'Outro aparelho mudou esta ficha.', { versao });
         if (m === 'DELETE') { if (atual) this.sql.exec('UPDATE fichas SET apagada = 1, versao = ?, quando = ? WHERE id = ?', versao + 1, Date.now(), qual); return Response.json({ versao: versao + 1 }); }
-        const imagens = Array.isArray(b.imagens) ? b.imagens.filter(x => typeof x === 'string').slice(0, 20) : [];
+        const imagens = Array.isArray(b.imagens) ? b.imagens.filter(x => typeof x === 'string').slice(0, IMAGENS) : [];
         if (typeof b.dados !== 'string' || !b.dados || !/^[0-9a-f]{64}$/.test(b.sha) || !Number.isInteger(b.app)) return erro(400, 'Ficha inválida.'); if (new TextEncoder().encode(b.dados).length > FICHA) return erro(413, 'Esta ficha é grande demais para a nuvem.');
         if (!atual && this.sql.exec('SELECT count(*) AS n FROM fichas WHERE apagada = 0').one().n >= FICHAS) return erro(413, 'A nuvem já tem fichas demais neste código.');
         this.sql.exec('INSERT OR REPLACE INTO fichas (id, versao, dados, sha, app, imagens, apagada, quando) VALUES (?, ?, ?, ?, ?, ?, 0, ?)', qual, versao + 1, b.dados, b.sha, b.app, JSON.stringify(imagens), Date.now()); return Response.json({ versao: versao + 1 });
       }
     }
-    if (que === 'faltam' && m === 'POST') { let l; try { l = await req.json(); } catch { l = null; } if (!Array.isArray(l)) return erro(400, 'Pedido inválido.'); return Response.json({ faltam: l.slice(0, 50).filter(n => !this.sql.exec('SELECT 1 FROM pedacos WHERE nome = ? LIMIT 1', String(n)).toArray().length) }); }
+    if (que === 'faltam' && m === 'POST') { let l; try { l = await req.json(); } catch { l = null; } if (!Array.isArray(l)) return erro(400, 'Pedido inválido.'); return Response.json({ faltam: l.slice(0, IMAGENS).filter(n => !this.sql.exec('SELECT 1 FROM pedacos WHERE nome = ? LIMIT 1', String(n)).toArray().length) }); }
     if (que === 'imagem' && /^[0-9a-zA-Z_-]{1,64}\.(png|jpg|gif|bmp)$/.test(qual || '')) {
       if (m === 'GET') { const l = this.sql.exec('SELECT dados FROM pedacos WHERE nome = ? ORDER BY n', qual).toArray(); return l.length ? new Response(new Blob(l.map(x => x.dados)), { headers: { 'Content-Type': 'application/octet-stream' } }) : erro(404, 'Imagem não encontrada.'); }
       if (m === 'PUT') {

@@ -12,9 +12,9 @@ use std::{collections::BTreeMap, path::{Path, PathBuf}};
 /// a ficha em pedaços: nome do campo e o texto dele no arquivo. O alvo fica de fora, porque é da mesa
 type Partes = BTreeMap<String, String>;
 /// nestes a diferença é somada, para o dano do mestre e a cura do jogador valerem os dois
-const SOMAM: [&str; 5] = ["VidaPerdida", "EnergiaGasta", "MemoVidaPerdida", "Xp", "ExpHabilidades"];
+const SOMAM: [&str; 6] = ["Dinheiro", "VidaPerdida", "EnergiaGasta", "MemoVidaPerdida", "Xp", "ExpHabilidades"];
 /// com a ficha de um jogador aberta, estes continuam sendo do próprio aparelho
-const DA_CASA: [&str; 8] = ["estado", "corpos", "sons", "salvar", "pausa", "som", "bordas", "mesaLigar"];
+const DA_CASA: [&str; 13] = ["estoque", "estoqueTirar", "estoqueSalvar", "estoqueApagar", "estoqueImagem", "estado", "corpos", "sons", "salvar", "pausa", "som", "bordas", "mesaLigar"];
 const FECHADOS: [&str; 9] = ["trocar", "novo", "excluir", "receber", "exportar", "nivelMais", "nivelMenos", "importar", "originais"];
 const RUIM: &str = "A ficha do jogador não pôde ser lida.";
 const IMAGEM_MAX: usize = 12 << 20;
@@ -63,6 +63,9 @@ impl Mesa {
     }
     /// com a ficha de um jogador aberta, os pedidos da tela valem para ela. None: é assunto deste aparelho
     pub(crate) fn na_visita(&mut self, nome: &str, a: &Value) -> Option<Result<Value, String>> {
+        self.visita.as_ref()?;
+        // o estoque é deste aparelho; a mochila é a do jogador
+        let copia; let (nome, a) = if nome == "estoqueItem" { match self.copia_do_estoque(a) { Ok(c) => copia = c, Err(e) => return Some(Err(e)) } ("estoqueCopia", &copia) } else { (nome, a) };
         let x = self.visita.as_mut()?; if DA_CASA.contains(&nome) || nome.starts_with("mesa") && nome != "mesaReceber" && nome != "mesaPuxar" || nome.starts_with("nuvem") { return None; }
         let campo = a["campo"].as_str().unwrap_or(""); if FECHADOS.contains(&nome) || nome == "escrever" && (campo == "pontosIniciais" || campo.starts_with("nivel")) { return Some(Err("Feche a ficha do jogador antes. Isso só muda no aparelho de quem é dono.".into())); }
         let mut r = match x.mesa.api(nome, a) { Ok(r) => r, Err(e) => return Some(Err(e)) };

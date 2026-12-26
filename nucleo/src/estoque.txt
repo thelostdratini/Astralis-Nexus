@@ -1,0 +1,16 @@
+# Itens padrão do Astralis: tag (Player ou Mestre) | categoria | nome | descrição | desenho (ui/item_<desenho>.png)
+Player | Poções | Poção de Vida | Recupera Vida. O mestre diz quanto. | vida
+Player | Poções | Poção de Energia | Recupera Energia. O mestre diz quanto. | energia
+Player | Poções | Antídoto | Corta o efeito de um veneno. | antidoto
+Player | Comidas | Pão | Refeição simples para a viagem. | pao
+Player | Comidas | Maçã | Fruta fresca, fácil de carregar. | maca
+Player | Comidas | Cogumelo | Bom para cozinhar com outros ingredientes. | cogumelo
+Player | Materiais | Minério de ferro | Usado para forjar e consertar equipamentos. | minerio
+Player | Materiais | Cristal | Pedra que brilha com energia elemental. | cristal
+Player | Materiais | Erva medicinal | Ingrediente para remédios e poções. | erva
+Player | Aventura | Corda | Para escalar, amarrar ou descer com segurança. | corda
+Player | Aventura | Tocha | Ilumina lugares escuros. | tocha
+Player | Aventura | Mapa | Mostra a região e os caminhos conhecidos. | mapa
+Mestre | Especiais | Relíquia antiga | Guarda um poder que ninguém sabe explicar. | reliquia
+Mestre | Especiais | Chave misteriosa | Abre alguma porta, em algum lugar. | chave
+Mestre | Especiais | Pergaminho selado | O selo ainda não foi quebrado. | pergaminho

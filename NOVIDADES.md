@@ -2,6 +2,15 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 3.0
+
+- Inventário novo: mochila, dinheiro com os botões de + e -, foto e quantidade em cada item, slots que aumentam conforme você adiciona e o total de itens no canto da tela.
+- Estoque de itens: em Inventário, clique em Do estoque para pôr um item pronto na mochila. Já vêm 15 itens de exemplo.
+- Você pode criar itens no estoque com nome, categoria, descrição e foto, e também remover e restaurar. O estoque é de cada aparelho, e mudar nele não altera as mochilas.
+- Cada item do estoque tem a tag Player ou Mestre. Os de Mestre só aparecem para quem está numa Mesa online como mestre, que pode colocá-los na mochila de um jogador.
+- Botão Personagem no menu, com Ficha, Personagem, Set e Inventário juntos.
+- Na Mesa online, atualize todos os aparelhos para a 3.0.
+
 ## 2.9
 
 - Cargos na Mesa online: quem cria a mesa é o mestre, e quem entra com o código da mesa é jogador.
