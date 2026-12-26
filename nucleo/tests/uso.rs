@@ -148,6 +148,34 @@ fn habilidades_personalizadas_e_inventario() {
     let d = pasta("anotados2"); let mut m = Mesa::abrir(&d, true).unwrap(); faz(&mut m, "receber", json!({"dados": enviada})); confere(&mut m); let v = faz(&mut m, "estado", json!({})); let n = v["v"]["itens"][0].as_i64().unwrap(); assert_eq!(v["v"]["campos"][format!("itemNome.{n}")], "Poção"); fs::remove_dir_all(d).unwrap();
 }
 
+/// a aba Informações adicionais traz tudo o que as regras têm, sem item vazio
+#[test]
+fn informacoes_adicionais() {
+    let d = pasta("info"); let mut m = Mesa::abrir(&d, false).unwrap(); let v = m.api("informacoes", &json!({})).unwrap(); let l = v.as_array().unwrap(); let q = |i: usize| l[i]["itens"].as_array().unwrap().clone();
+    assert_eq!(l.iter().map(|x| x["nome"].as_str().unwrap()).collect::<Vec<_>>(), ["Visões", "Armas", "Caminhos"]); assert_eq!((q(0).len(), q(1).len(), q(2).len()), (9, 7, 6)); for x in (0..3).flat_map(q) { assert!(!x["nome"].as_str().unwrap().is_empty() && !x["linhas"].as_array().unwrap().is_empty(), "{x}"); for p in x["linhas"].as_array().unwrap() { assert!(p[0].as_str().is_some_and(|t| !t.is_empty()) && p[1].as_str().is_some_and(|t| !t.is_empty()), "{p}"); } }
+    assert_eq!(q(2).iter().map(|x| x["linhas"].as_array().unwrap().iter().filter(|p| p[0] != "Bônus").count()).sum::<usize>(), m.r.habilidades.len()); for x in q(0) { assert_eq!(x["linhas"][1][1].as_str().unwrap().lines().count(), 9, "{x}"); } fs::remove_dir_all(d).unwrap();
+}
+
+/// o que a habilidade única causa: rolar o dado e ligar o efeito temporário, com bônus no Status
+#[test]
+fn habilidade_causa_dado_e_efeito() {
+    let d = pasta("causa"); let mut m = Mesa::abrir(&d, false).unwrap(); let antigo = { faz(&mut m, "anotarNovo", json!({"lista": "hab"})); m.p().para_xml() }; for t in ["<Dado>", "Efeito"] { assert!(!antigo.contains(&format!("<{}", t.trim_start_matches('<'))) || t == "Efeito" && !antigo.contains("<Efeito>"), "{t}"); }
+    let k = m.p().personalizadas[0].num; let poe = |m: &mut Mesa, c: &str, t: &str| faz(m, "escrever", json!({"campo": format!("{c}.{k}"), "texto": t, "fim": true}))["x"]["ok"].as_bool().unwrap(); let status = |m: &mut Mesa| { let v = faz(m, "estado", json!({}))["v"].clone(); (v["status"].clone(), v["memo"]["status"].clone()) };
+    assert!(m.api("habRolar", &json!({"num": k})).is_err()); assert!(m.api("habAtivar", &json!({"num": k, "liga": true})).is_err(), "nada para ativar");
+    assert!(!poe(&mut m, "habDado", "2x6")); assert!(m.p().personalizadas[0].dado.is_empty()); assert!(poe(&mut m, "habDado", "2d6 + 3")); assert!(poe(&mut m, "habNome", "Corte")); m.dado.rolar = Box::new(|_| 4);
+    let x = faz(&mut m, "habRolar", json!({"num": k}))["x"].clone(); assert_eq!((&x["placas"][0]["titulo"], &x["placas"][0]["dano"], x["linhas"][0]["grupos"][0]["pecas"].as_array().unwrap().len()), (&json!("Corte"), &json!("11"), 2)); assert_eq!(m.log[0].titulo, "Corte");
+    // o bônus só entra com o efeito ativo, não passa para o Memosprite e sai inteiro
+    let antes = status(&mut m); assert!(poe(&mut m, "habEfeito", "alvo <lento>")); faz(&mut m, "habStatus", json!({"num": k, "valor": "Ataque"})); assert!(poe(&mut m, "habValor", "10")); assert_eq!(status(&mut m), antes); faz(&mut m, "escrever", json!({"campo": "bonusAtaque", "texto": "2", "fim": true})); let ataque = nucleo::calc::bonus(m.p())[0];
+    faz(&mut m, "habAtivar", json!({"num": k, "liga": true})); assert_eq!(nucleo::calc::bonus(m.p())[0] - ataque, 10.0); let agora = status(&mut m); assert_ne!(agora.0, antes.0); assert_eq!(agora.1, antes.1); let v = faz(&mut m, "estado", json!({}))["v"].clone(); assert_eq!((&v["efeitosProprios"][0]["texto"], &v["efeitosProprios"][0]["dado"]), (&json!("+10 de Ataque   •   alvo <lento>"), &json!("2d6 + 3")));
+    assert_eq!(v["personalizadasEfeito"][0]["texto"], v["efeitosProprios"][0]["texto"]);
+    // sem efeito nenhum, só com nome e descrição, também ativa e aparece
+    faz(&mut m, "anotarNovo", json!({"lista": "hab"})); let s = m.p().personalizadas[1].num; assert!(m.api("habAtivar", &json!({"num": s, "liga": true})).is_err()); faz(&mut m, "escrever", json!({"campo": format!("habDescricao.{s}"), "texto": "Voa", "fim": true})); faz(&mut m, "habAtivar", json!({"num": s, "liga": true})); let v = faz(&mut m, "estado", json!({}))["v"].clone(); assert_eq!((&v["efeitosProprios"][1]["descricao"], &v["efeitosProprios"][1]["texto"]), (&json!("Voa"), &json!(""))); faz(&mut m, "anotarApagar", json!({"lista": "hab", "num": s}));
+    assert!(m.salvar()); let mut o = Mesa::abrir(&d, false).unwrap(); let h = &o.p().personalizadas[0]; assert_eq!((h.dado.as_str(), h.efeito.as_str(), h.efeito_status.as_str(), h.efeito_valor, h.efeito_ativo), ("2d6 + 3", "alvo <lento>", "Ataque", 10.0, true)); assert_eq!(status(&mut o), agora); drop(o);
+    // de número para porcentagem o valor recomeça; o fim do combate encerra
+    faz(&mut m, "habStatus", json!({"num": k, "valor": "Crítico"})); assert_eq!(m.p().personalizadas[0].efeito_valor, 0.0); assert!(poe(&mut m, "habValor", "15")); assert!((nucleo::calc::bonus(m.p())[2] - 0.25).abs() < 1e-9); assert!(m.api("habStatus", &json!({"num": k, "valor": "Vida"})).is_err());
+    faz(&mut m, "fimCombate", json!({})); assert!(!m.p().personalizadas[0].efeito_ativo); assert!((nucleo::calc::bonus(m.p())[2] - 0.1).abs() < 1e-9); faz(&mut m, "habAtivar", json!({"num": k, "liga": true})); faz(&mut m, "anotarApagar", json!({"lista": "hab", "num": k})); assert!((nucleo::calc::bonus(m.p())[2] - 0.1).abs() < 1e-9); fs::remove_dir_all(d).unwrap();
+}
+
 /// tirar XP nunca passa de 0 nem faz voltar de nível
 #[test]
 fn xp_travada() {
@@ -177,4 +205,20 @@ fn exp_de_habilidades() {
     // trocar de classe não perde o que já foi gasto; apagar a habilidade devolve o EXP; tirar nunca passa de 0
     let c = m.p().classe.clone(); let o = m.r.classes.iter().find(|x| **x != c).unwrap().clone(); faz(&mut m, "escolher", json!({"campo": "classe", "valor": o})); assert!(m.r.habilidades.iter().filter(|h| h.classe == o).all(|h| m.exp_da_classe(h) == 0)); faz(&mut m, "escolher", json!({"campo": "classe", "valor": c})); confere(&mut m);
     let k = m.p().personalizadas[0].num; faz(&mut m, "anotarApagar", json!({"lista": "hab", "num": k})); assert_eq!(m.p().exp_hab, 880); faz(&mut m, "expHab", json!({"n": -5000})); assert_eq!(m.p().exp_hab, 0); fs::remove_dir_all(d).unwrap();
+}
+
+/// a habilidade personalizada aplica no alvo os efeitos escolhidos, com as mesmas regras das reações
+#[test]
+fn habilidade_aplica_efeitos_no_alvo() {
+    let d = pasta("aplica"); let mut m = Mesa::abrir(&d, false).unwrap(); faz(&mut m, "fimCombate", json!({})); faz(&mut m, "anotarNovo", json!({"lista": "hab"})); let k = m.p().personalizadas.last().unwrap().num; assert!(!m.p().para_xml().contains("<Aplica>"));
+    // todos os da lista existem nas regras, têm descrição e entram no alvo
+    for (n, q) in nucleo::turnos::DA_HABILIDADE { faz(&mut m, "habAplica", json!({"num": k, "nome": n, "turnos": q})); } let v = faz(&mut m, "estado", json!({}))["v"].clone(); let l = v["personalizadasEfeito"].as_array().unwrap().last().unwrap()["aplica"].as_array().unwrap().clone(); assert_eq!(l.len(), 13); for x in &l { let t = x["texto"].as_str().unwrap(); if x["nome"] == "Atraso" { assert_eq!(t, "", "o Atraso não tem regra"); } else { assert!(t.len() > 10, "{x}"); } }
+    let x = faz(&mut m, "habUsar", json!({"num": k}))["x"].clone(); assert_eq!(x["notas"].as_array().unwrap().len(), 13); assert_eq!(m.p().alvo_efeitos.len(), 13); assert!(!m.p().personalizadas.last().unwrap().efeito_ativo);
+    let c = |m: &Mesa, n: &str| m.p().alvo_efeitos.iter().find(|c| c.nome == n).unwrap_or_else(|| panic!("{n}")).clone(); let q = c(&m, "Queimadura"); assert_eq!((q.dados.as_str(), q.turnos, q.fixo), ("1d6", 3, nucleo::calc::arred(m.s.maestria * 0.5))); assert_eq!(c(&m, "Congelamento").quebra, "2d6"); assert_eq!(c(&m, "Carregado").guardado, 1); assert!(m.p().alvo_defesa - m.defesa_alvo() >= 25 * m.s.nivel);
+    // usar de novo renova, não duplica; as marcas somam
+    faz(&mut m, "habUsar", json!({"num": k})); assert_eq!(m.p().alvo_efeitos.len(), 13); assert_eq!(c(&m, "Carregado").guardado, 2);
+    // salva, abre e conta os turnos; os limites e os nomes são conferidos
+    assert!(m.api("habAplica", &json!({"num": k, "nome": "Nada", "turnos": 1})).is_err()); faz(&mut m, "habAplica", json!({"num": k, "nome": "Carregado", "turnos": 50})); assert_eq!(m.p().personalizadas.last().unwrap().aplica.iter().find(|x| x.0 == "Carregado").unwrap().1, 6); let antes = m.p().personalizadas.last().unwrap().aplica.clone();
+    assert!(m.salvar()); let mut o = Mesa::abrir(&d, false).unwrap(); assert_eq!(o.p().personalizadas.last().unwrap().aplica, antes); assert_eq!(o.p().alvo_efeitos, m.p().alvo_efeitos); let r = faz(&mut o, "passarTurno", json!({})); let at = r["x"]["placas"].as_array().unwrap().iter().find(|x| x["titulo"] == "Atraso: fim do turno").unwrap(); assert_eq!((&at["texto"], &at["dano"]), (&json!("O efeito acabou."), &json!(""))); assert!(!o.p().alvo_efeitos.iter().any(|c| c.nome == "Atraso" || c.nome == "Enraizado")); assert_eq!(c(&o, "Queimadura").turnos, 2); drop(o);
+    for (n, _) in nucleo::turnos::DA_HABILIDADE { faz(&mut m, "habAplica", json!({"num": k, "nome": n, "turnos": 0})); } assert!(m.p().personalizadas.last().unwrap().aplica.is_empty()); assert!(m.api("habUsar", &json!({"num": k})).is_err()); fs::remove_dir_all(d).unwrap();
 }

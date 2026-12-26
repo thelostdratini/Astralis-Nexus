@@ -99,8 +99,10 @@ pub fn status(p: &Personagem, r: &Regras, nivel: i32) -> Status {
         maestria: 5.0 + n + soma('I') + set(6) + b[3], defesa: 5.0 + n + soma('G') + set(2) + b[4], desvio: 0.05 + soma('F') + set(5), dano_critico: 0.5 + set(8) + b[5] }
 }
 /// bônus temporários, na ordem do quadro Status
-/// os temporários, o Gelo Sólido e as passivas da arma; nada disso passa para o Memosprite
-pub fn bonus(p: &Personagem) -> [f64; 7] { let mut b = [p.bonus_ataque, p.bonus_precisao, p.bonus_critico, p.bonus_maestria, p.bonus_defesa + gelo(p), p.bonus_desvio, p.bonus_dano_critico]; for (x, y) in b.iter_mut().zip(crate::armas::bonus(p)) { *x += y; } b }
+pub const STATUS_BONUS: [&str; 7] = ["Ataque", "Precisão", "Crítico", "Maestria Elemental", "Defesa", "Desvio", "Dano Crítico"];
+pub fn em_porcento(status: &str) -> bool { matches!(status, "Precisão" | "Crítico" | "Desvio" | "Dano Crítico") }
+/// os temporários, os efeitos ativos das habilidades personalizadas, o Gelo Sólido e as passivas da arma; nada disso passa para o Memosprite
+pub fn bonus(p: &Personagem) -> [f64; 7] { let mut b = [p.bonus_ataque, p.bonus_precisao, p.bonus_critico, p.bonus_maestria, p.bonus_defesa + gelo(p), p.bonus_desvio, p.bonus_dano_critico]; for (x, y) in b.iter_mut().zip(crate::armas::bonus(p)) { *x += y; } for h in p.personalizadas.iter().filter(|h| h.efeito_ativo) { if let Some(i) = STATUS_BONUS.iter().position(|s| *s == h.efeito_status) { b[i] += h.efeito_valor; } } b }
 /// Gelo Sólido: a Defesa temporária ativa
 fn gelo(p: &Personagem) -> f64 { if crate::regras::elem(&p.visao) == "Cryo" { p.passiva as f64 } else { 0.0 } }
 /// o que pinta o Status: tudo menos a passiva fixa da arma, que não é temporária

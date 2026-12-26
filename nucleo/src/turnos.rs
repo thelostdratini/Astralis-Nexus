@@ -9,7 +9,8 @@ pub struct Continuo { pub nome: String, /** "1d6", ou vazio quando é % da Vida 
 /// "divergencia": tira `fixo` de Defesa. "metade": corta a Defesa pela metade. "adiado": o dano guardado sai no início do turno do inimigo.
 /// "acumulo": guarda todo o dano e solta `fixo` vezes no fim do último turno. "ruptura": os ataques ignoram a Defesa; "ruptura_ataques": o mesmo, contando ataques em vez de turnos
 /// "queimado": `guardado` acúmulos; "marcas": `guardado` marcas e `fixo` já separadas para o acerto do próximo ataque; "impedimento": o alvo não age
-pub const TIPOS: [&str; 9] = ["divergencia", "metade", "adiado", "acumulo", "ruptura", "ruptura_ataques", "queimado", "marcas", "impedimento"];
+/// "enraizado" avisa que o alvo não sai do lugar; "atraso" não tem regra: só o nome e os turnos
+pub const TIPOS: [&str; 11] = ["enraizado", "atraso", "divergencia", "metade", "adiado", "acumulo", "ruptura", "ruptura_ataques", "queimado", "marcas", "impedimento"];
 /// o que uma reação causa por esta regra não pode ser reduzido por nada
 const IRREDUTIVEL: &str = "Dano irredutível: ignora Defesa, Armadura, Escudo e Resistências";
 impl Continuo {
@@ -17,7 +18,7 @@ impl Continuo {
     /// é da área ou de quem ataca: continua mesmo se o alvo cair
     pub fn fica(&self) -> bool { self.terreno || self.e("ruptura") || self.e("ruptura_ataques") }
     /// a ordem dentro de um turno: início do turno do inimigo, o que só conta tempo, dano do fim do turno, o acumulado e o começo do próximo
-    pub fn ordem(&self) -> i32 { if self.e("adiado") { 0 } else if self.terreno || !self.quebra.is_empty() || self.e("divergencia") || self.e("metade") || self.e("ruptura") || self.e("impedimento") { 1 } else if self.e("acumulo") { 3 } else if self.no_inicio() { 4 } else { 2 } }
+    pub fn ordem(&self) -> i32 { if self.e("adiado") { 0 } else if self.terreno || !self.quebra.is_empty() || self.e("divergencia") || self.e("metade") || self.e("ruptura") || self.e("impedimento") || self.e("enraizado") || self.e("atraso") { 1 } else if self.e("acumulo") { 3 } else if self.no_inicio() { 4 } else { 2 } }
     /// não conta turnos: fica até o combate acabar
     pub fn sem_fim(&self) -> bool { self.e("queimado") || self.e("marcas") }
     pub fn falta(&self) -> String { if self.sem_fim() { return "até o fim do combate".into(); } let u = if self.e("ruptura_ataques") { "ataque" } else { "turno" }; if self.turnos == 1 { format!("falta 1 {u}") } else { format!("faltam {} {u}s", self.turnos) } }
@@ -27,7 +28,7 @@ impl Continuo {
         "acumulo" => format!("{} de dano guardado: todo dano no alvo entra aqui e sai {}no fim {}. {IRREDUTIVEL}", self.guardado, if self.fixo == 2 { "em dobro " } else { "" }, if self.turnos > 1 { "do próximo turno" } else { "deste turno" }),
         "queimado" => format!("{}: {}d6 de Dano Pyro no fim do turno", if self.guardado == 1 { "1 acúmulo de 6".into() } else { format!("{} acúmulos de 6", self.guardado) }, self.guardado),
         "marcas" => format!("{}{}{}", if self.guardado == 1 { "1 marca de 6".into() } else { format!("{} marcas de 6", self.guardado) }, if self.guardado >= 6 { ". O próximo ataque com Dano Elétrico causa o dobro" } else { "" }, if self.fixo > 0 { format!(". Próximo ataque: +{}% de Acerto", self.fixo * 2) } else { String::new() }),
-        "impedimento" => "O alvo não pode realizar ações".into(),
+        "impedimento" => "O alvo não pode realizar ações".into(), "enraizado" => "O alvo não pode sair do lugar".into(), "atraso" => String::new(),
         "ruptura" | "ruptura_ataques" => "Dano de Ruptura: os ataques ignoram a Defesa do alvo".into(), _ => return None }) }
     pub fn irredutivel() -> &'static str { IRREDUTIVEL }
     /// a % da Vida (Parasita Dimensional) age no início do turno; o resto, no fim
@@ -77,6 +78,18 @@ pub fn deixa(x: &Reacao, todas: &[Reacao], maestria: f64, nivel: i32, guardado: 
     if let Some(m) = cap(&PROXIMOS) { tipo(&x.nome, "ruptura_ataques", num(&m, 0), 0, 0); }
     if let Some(m) = cap(&VIRA_RUPTURA) { tipo(&x.nome, "ruptura", num(&m, 0), 0, 0); }
     l.retain(|c| c.turnos > 0); l
+}
+/// o que uma habilidade personalizada pode aplicar no alvo, com a duração de costume. Onde já existe uma regra, vale a mesma
+pub const DA_HABILIDADE: [(&str, i32); 13] = [("Queimadura", 3), ("Congelamento", 2), ("Atraso", 1), ("Impedimento", 2), ("Enraizado", 1), ("Petrificação", 1), ("Geada", 2), ("Carregado", 1), ("Eletricamente Carregado", 3), ("Divergência", 2), ("Ruptura", 3), ("Parasita Dimensional", 2), ("Terreno difícil", 2)];
+pub fn da_lista(nome: &str) -> bool { DA_HABILIDADE.iter().any(|x| x.0 == nome) }
+/// Carregado conta marcas, até 6; o resto, turnos ou ataques
+pub fn maximo(nome: &str) -> i32 { if nome == "Carregado" { crate::visoes::LIMITE } else { 99 } }
+pub fn unidade(nome: &str, n: i32) -> String { let u = match nome { "Carregado" => "marca", "Ruptura" => "ataque", _ => "turno" }; if n == 1 { u.into() } else { format!("{u}s") } }
+pub fn da_habilidade(nome: &str, turnos: i32, todas: &[Reacao], maestria: f64, nivel: i32) -> Option<Continuo> {
+    let de = |r: &str| todas.iter().find(|x| x.nome == r).and_then(|x| deixa(x, todas, maestria, nivel, 0).into_iter().find(|c| c.nome == r)); let tipo = |t: &str, e: &str, fixo: i32| Some(Continuo { elemento: e.into(), tipo: t.into(), fixo, ..Default::default() });
+    let c = match nome { "Petrificação" => de("Prisão Glacial"), "Atraso" => tipo("atraso", "Imaginário", 0), "Impedimento" => tipo("impedimento", "Imaginário", 0), "Enraizado" => tipo("enraizado", "Dendro", 0), "Geada" => tipo("metade", "Cryo", 0), "Divergência" => tipo("divergencia", "Quantum", 25 * nivel),
+        "Carregado" => tipo("marcas", "Electro", 0).map(|c| Continuo { guardado: turnos, ..c }), "Terreno difícil" => Some(Continuo { elemento: "Geo".into(), terreno: true, ..Default::default() }), n if da_lista(n) => de(n), _ => None }?;
+    Some(Continuo { nome: nome.into(), turnos, ..c })
 }
 /// o mesmo efeito não acumula: renova os turnos e fica com a maior Maestria
 pub fn juntar(l: &mut Vec<Continuo>, novos: Vec<Continuo>) {

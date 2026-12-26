@@ -111,7 +111,7 @@ impl Mesa {
             "alvoDesvio" => (pct(0.0, 1.0), p.alvo_desvio), "alvoVida" => (int(0.0, 9999999.0), p.alvo_vida as f64), "alvoVidaMax" => (int(0.0, 9999999.0), p.alvo_vida_max as f64), "alvoDefesa" => (int(0.0, 999999.0), p.alvo_defesa as f64),
             "bonusAtaque" => (B, p.bonus_ataque), "bonusMaestria" => (B, p.bonus_maestria), "bonusDefesa" => (B, p.bonus_defesa),
             "bonusPrecisao" => (BP, p.bonus_precisao), "bonusCritico" => (BP, p.bonus_critico), "bonusDesvio" => (BP, p.bonus_desvio), "bonusDanoCritico" => (BP, p.bonus_dano_critico), "bonusDano" => (BP, p.bonus_dano),
-            "artTotal" => (int(0.0, 9999.0), p.artefatos.get(k)?.total as f64), "itemQtd" => (int(0.0, 999999.0), p.itens.iter().find(|x| x.num == k)?.quantidade as f64), "dinheiro" => (Campo { milhar: true, ..int(0.0, DINHEIRO_MAX as f64) }, p.dinheiro as f64), "pontosIniciais" => (int(0.0, 1000.0), self.cfg.pontos_iniciais as f64),
+            "artTotal" => (int(0.0, 9999.0), p.artefatos.get(k)?.total as f64), "itemQtd" => (int(0.0, 999999.0), p.itens.iter().find(|x| x.num == k)?.quantidade as f64), "habValor" => { let x = p.personalizadas.iter().find(|x| x.num == k)?; (if calc::em_porcento(&x.efeito_status) { BP } else { B }, x.efeito_valor) } "dinheiro" => (Campo { milhar: true, ..int(0.0, DINHEIRO_MAX as f64) }, p.dinheiro as f64), "pontosIniciais" => (int(0.0, 1000.0), self.cfg.pontos_iniciais as f64),
             "nivelXp" => (Campo { milhar: true, ..int(0.0, 1e8) }, self.cfg.niveis.get(k)?.xp as f64), "nivelPontos" => (int(0.0, 1000.0), self.cfg.niveis.get(k)?.pontos as f64),
             _ => return None,
         })
@@ -119,13 +119,13 @@ impl Mesa {
     fn gravar_numero(&mut self, nome: &str, v: f64) {
         let (n, k) = match nome.split_once('.') { Some((n, k)) => (n, k.parse::<usize>().unwrap_or(0)), None => (nome, 0) }; let i = v as i32;
         match n { "pontosIniciais" => self.cfg.pontos_iniciais = i, "nivelXp" => self.cfg.niveis[k].xp = i, "nivelPontos" => self.cfg.niveis[k].pontos = i, _ => { let p = self.pm(); match n {
-            "atributo" => p.atributos[k] = i, "atri" => p.atri = v, "alvoDesvio" => p.alvo_desvio = v, "alvoVida" => { p.alvo_vida = i; p.alvo_vida_max = if p.alvo_efeitos.is_empty() { i } else { p.alvo_vida_max.max(i) }; } "alvoVidaMax" => p.alvo_vida_max = i, "alvoDefesa" => p.alvo_defesa = i, "artTotal" => p.artefatos[k].total = i, "dinheiro" => p.dinheiro = i, "itemQtd" => if let Some(x) = p.itens.iter_mut().find(|x| x.num == k) { x.quantidade = i },
+            "atributo" => p.atributos[k] = i, "atri" => p.atri = v, "alvoDesvio" => p.alvo_desvio = v, "alvoVida" => { p.alvo_vida = i; p.alvo_vida_max = if p.alvo_efeitos.is_empty() { i } else { p.alvo_vida_max.max(i) }; } "alvoVidaMax" => p.alvo_vida_max = i, "alvoDefesa" => p.alvo_defesa = i, "artTotal" => p.artefatos[k].total = i, "dinheiro" => p.dinheiro = i, "itemQtd" => if let Some(x) = p.itens.iter_mut().find(|x| x.num == k) { x.quantidade = i }, "habValor" => if let Some(x) = p.personalizadas.iter_mut().find(|x| x.num == k) { x.efeito_valor = v },
             "bonusAtaque" => p.bonus_ataque = v, "bonusMaestria" => p.bonus_maestria = v, "bonusDefesa" => p.bonus_defesa = v, "bonusPrecisao" => p.bonus_precisao = v, "bonusCritico" => p.bonus_critico = v, "bonusDesvio" => p.bonus_desvio = v, "bonusDanoCritico" => p.bonus_dano_critico = v, "bonusDano" => p.bonus_dano = v, _ => {} } } }
         self.mudou();
     }
     fn texto_mut(&mut self, nome: &str) -> Option<&mut String> { let p = self.pm(); Some(match nome { "nome" => &mut p.nome, "titulo" => &mut p.titulo, "idade" => &mut p.idade, "altura" => &mut p.altura, "anotacoes" => &mut p.anotacoes, "armaDescricao" => &mut p.arma_descricao, "memoNome" => &mut p.memo_nome, "dados" => &mut p.dados, "memoDados" => &mut p.memo_dados, _ => {
         let (n, k) = nome.split_once('.')?; let k: usize = k.parse().ok()?; let l = if n.starts_with("hab") { &mut p.personalizadas } else { &mut p.itens }; let x = l.iter_mut().find(|x| x.num == k)?;
-        match n { "habNome" | "itemNome" => &mut x.nome, "habDescricao" | "itemDescricao" => &mut x.descricao, _ => return None }
+        match n { "habNome" | "itemNome" => &mut x.nome, "habDescricao" | "itemDescricao" => &mut x.descricao, "habDado" => &mut x.dado, "habEfeito" => &mut x.efeito, _ => return None }
     } }) }
     fn imagem_mut(&mut self, nome: &str) -> Option<&mut String> { let p = self.pm(); Some(match nome { "retrato" => &mut p.retrato, "arma" => &mut p.arma_imagem, "memo" => &mut p.memo_imagem, _ if nome.starts_with("item.") => { let k: usize = nome[5..].parse().ok()?; &mut p.itens.iter_mut().find(|x| x.num == k)?.imagem } _ => p.set_imagens.get_mut(nome.strip_prefix("set.")?.parse::<usize>().ok()?)? }) }
 
@@ -136,6 +136,7 @@ impl Mesa {
             if let Some(v) = v { if (v - atual).abs() > 1e-9 { self.gravar_numero(nome, v); } } return Ok(v.is_some());
         }
         if nome == "dados" || nome == "memoDados" { let t = if fim && t.trim().is_empty() { "0" } else { t }; if !dado::valido(t) { return Ok(false); } }
+        if nome.starts_with("habDado.") && !t.trim().is_empty() && !dado::valido(t) { return Ok(false); }
         let c = self.texto_mut(nome).ok_or("Campo desconhecido.")?; if c != t && !(fim && t.trim().is_empty() && matches!(nome, "dados" | "memoDados")) { *c = t.chars().take(20000).collect(); self.mudou(); } else if fim && t.trim().is_empty() && matches!(nome, "dados" | "memoDados") && c != "0" { *c = "0".into(); self.mudou(); }
         Ok(true)
     }
@@ -263,7 +264,7 @@ impl Mesa {
             let quando = if c.e("adiado") { "início do turno do inimigo" } else if c.no_inicio() { "início do turno" } else { "fim do turno" }; let (maxima, atual) = (self.p().alvo_vida_max, self.p().alvo_vida); let (dano, mut texto);
             if c.e("adiado") { dano = c.guardado; texto = format!("{dano} de dano guardado.\n{}.", turnos::Continuo::irredutivel()); }
             else if c.e("acumulo") { if c.turnos > 1 { dano = 0; texto = format!("{} de dano guardado até agora.", c.guardado); } else { dano = c.guardado * c.fixo.max(1); texto = format!("{} de dano guardado{}.\n{}.", c.guardado, if c.fixo > 1 { format!(" × {} = {dano}", c.fixo) } else { String::new() }, turnos::Continuo::irredutivel()); } }
-            else if !c.tipo.is_empty() && !c.e("queimado") { dano = 0; texto = format!("{}.", c.descricao("")); }
+            else if !c.tipo.is_empty() && !c.e("queimado") { dano = 0; let d = c.descricao(""); texto = if d.is_empty() { d } else { format!("{d}.") }; }
             else if c.terreno { dano = 0; texto = "Vale para todos os inimigos na área.".to_string(); } else if !c.quebra.is_empty() {
                 if c.novo { if let Some(x) = self.pm().alvo_efeitos.iter_mut().find(|x| x.nome == c.nome) { x.novo = false; } continue; }
                 dano = 0; texto = "O alvo não foi atacado.".to_string();
@@ -276,7 +277,7 @@ impl Mesa {
             }
             let resta = if c.sem_fim() { c.turnos } else { c.turnos - 1 }; { let p = self.pm(); if let Some(x) = p.alvo_efeitos.iter_mut().find(|x| x.nome == c.nome) { x.turnos = resta; } p.alvo_efeitos.retain(|x| x.turnos > 0); }
             texto += &match resta { _ if c.sem_fim() => "\nContinua até o fim do combate.".to_string(), 0 if !c.quebra.is_empty() => "\nO efeito acabou sem quebrar.".to_string(), 0 => "\nO efeito acabou.".to_string(), 1 => "\nFalta 1 turno.".into(), n => format!("\nFaltam {n} turnos.") };
-            let t = format!("{}: {quando}", c.nome); self.anotar(t.clone(), texto.replace('\n', "   •   ")); placas.push(json!({"titulo": t, "dano": if dano > 0 { format!("{dano} de dano") } else { String::new() }, "cor": "#35508C", "texto": texto, "margem": "", "acertou": true}));
+            let texto = texto.trim_start().to_string(); let t = format!("{}: {quando}", c.nome); self.anotar(t.clone(), texto.replace('\n', "   •   ")); placas.push(json!({"titulo": t, "dano": if dano > 0 { format!("{dano} de dano") } else { String::new() }, "cor": "#35508C", "texto": texto, "margem": "", "acertou": true}));
             let a = self.ferir_alvo(dano); if !a.is_null() { alvo = a; } if atual > 0 && self.p().alvo_vida == 0 { break; }
         }
         if placas.is_empty() { alvo = json!("O turno passou."); }
@@ -368,7 +369,7 @@ impl Mesa {
             // marcas que outro jogador deixou no alvo: a ficha de quem usa a Sobrecarga não sabe delas sozinha
             "marcasAlvo" => { let d = num(a, "d")?.signum() as i32; if d > 0 { self.acumular("Carregado", "marcas", "Electro", 1); } else if d < 0 { let l = &mut self.pm().alvo_efeitos; if let Some(c) = l.iter_mut().find(|c| c.e("marcas")) { c.guardado = (c.guardado - 1).max(0); } l.retain(|c| !c.e("marcas") || c.guardado > 0 || c.fixo > 0); } self.mudou(); }
             "marca" => { let d = num(a, "d")?.signum() as i32; if let Some(c) = self.pm().alvo_efeitos.iter_mut().find(|c| c.e("marcas")) { if (d > 0 && c.guardado > 0) || (d < 0 && c.fixo > 0) { c.guardado -= d; c.fixo += d; } } self.mudou(); }
-            "fimCombate" => { let p = self.pm(); p.alvo_efeitos.clear(); p.arma_seguidos = 0; p.passiva = 0; p.visao_carga = 0; p.elemento_proprio.clear(); self.anotar("Fim do combate".into(), "Os efeitos acabaram.".into()); self.mudou(); }
+            "fimCombate" => { let p = self.pm(); p.alvo_efeitos.clear(); p.arma_seguidos = 0; p.passiva = 0; p.visao_carga = 0; p.elemento_proprio.clear(); for h in &mut p.personalizadas { h.efeito_ativo = false; } self.anotar("Fim do combate".into(), "Os efeitos acabaram.".into()); self.mudou(); }
             "tirarEfeito" => { let n = txt(a, "nome")?.to_string(); self.pm().alvo_efeitos.retain(|c| c.nome != n); self.mudou(); }
             "rolar" => {
                 let e = txt(a, "expr")?.trim().to_string(); if !dado::valido(&e) { return Ok(json!({"ok": false})); } let r = self.dado.avaliar(&e, 0.0); self.anotar(format!("{e} = {}", r.total), r.texto.clone());
@@ -389,7 +390,38 @@ impl Mesa {
                 let l = match txt(a, "lista")? { "hab" => &mut self.pm().personalizadas, "item" => &mut self.pm().itens, _ => return Err("Lista desconhecida.".into()) };
                 if nome == "anotarNovo" { if l.len() >= 300 { return Err("A lista está cheia: o limite é 300.".into()); } let x = Anotado::default(); extra = json!({"num": x.num}); l.push(x); } else { let k = num(a, "num")?; let volta: i32 = l.iter().filter(|x| x.num as i64 == k).map(|x| x.exp).sum(); l.retain(|x| x.num as i64 != k); let p = self.pm(); p.exp_hab = lim(p.exp_hab + volta, 0, EXP_MAX); } self.mudou();
             }
+            // o que a habilidade personalizada causa
+            "habRolar" => {
+                let k = num(a, "num")?; let x = self.p().personalizadas.iter().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?; let (n, e) = (x.titulo(), x.dado.trim().to_string()); if !dado::valido(&e) { return Err("Escreva o dado antes. Exemplos: 1d20 ou 2d6 + 3.".into()); }
+                let r = self.dado.avaliar(&e, 0.0); let conta = format!("{} = {}", r.texto, r.total); let grupos = if r.dados.is_empty() { vec![] } else { vec![json!({"nome": e, "fase": 2, "total": r.dados.len(), "pecas": comuns(&r)})] };
+                extra = json!({"notas": [], "linhas": [{"nome": "", "grupos": grupos}], "placas": [{"titulo": n, "dano": r.total.to_string(), "cor": "#2F3A5A", "texto": conta, "margem": "", "acertou": true}], "alvo": null}); self.anotar(n, conta);
+            }
+            "habStatus" => {
+                let (k, v) = (num(a, "num")?, txt(a, "valor")?.to_string()); if !v.is_empty() && !calc::STATUS_BONUS.contains(&v.as_str()) { return Err("Essa opção não existe.".into()); }
+                // 10 de Ataque não vira 1000% de Crítico: entre número e porcentagem, o valor recomeça
+                let x = self.pm().personalizadas.iter_mut().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?; if v.is_empty() || calc::em_porcento(&v) != calc::em_porcento(&x.efeito_status) { x.efeito_valor = 0.0; } x.efeito_status = v; self.mudou();
+            }
+            // quantos turnos de um efeito a habilidade aplica no alvo; 0 tira
+            "habAplica" => {
+                let (k, q, n) = (num(a, "num")?, num(a, "turnos")?, txt(a, "nome")?.to_string()); if !turnos::da_lista(&n) { return Err("Efeito desconhecido.".into()); } let x = self.pm().personalizadas.iter_mut().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?;
+                if q <= 0 { x.aplica.retain(|y| y.0 != n); } else { let q = q.min(turnos::maximo(&n) as i64) as i32; match x.aplica.iter_mut().find(|y| y.0 == n) { Some(y) => y.1 = q, None => x.aplica.push((n, q)) } } self.mudou();
+            }
+            // usar no combate: rola o dado, ativa o efeito temporário e aplica os efeitos no alvo
+            "habUsar" => {
+                let k = num(a, "num")?; let h = self.p().personalizadas.iter().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?.clone(); if !h.pode_ativar() { return Err("Escreva o nome ou o que a habilidade faz antes.".into()); }
+                let (n, e, t) = (h.titulo(), h.dado.trim().to_string(), h.efeito_texto()); let (mut linhas, mut dano, mut grupos, mut notas) = (Vec::new(), String::new(), Vec::new(), Vec::new());
+                if dado::valido(&e) { let r = self.dado.avaliar(&e, 0.0); linhas.push(format!("{} = {}", r.texto, r.total)); dano = r.total.to_string(); if !r.dados.is_empty() { grupos.push(json!({"nome": e, "fase": 2, "total": r.dados.len(), "pecas": comuns(&r)})); } }
+                if !h.efeito_ativo && (!t.is_empty() || (dano.is_empty() && h.aplica.is_empty())) { if let Some(x) = self.pm().personalizadas.iter_mut().find(|x| x.num as i64 == k) { x.efeito_ativo = true; } linhas.push(if t.is_empty() { "Ativada.".into() } else { format!("Ativada: {t}") }); }
+                let fisico = self.fisico().1; for (nome, q) in &h.aplica { let Some(c) = turnos::da_habilidade(nome, *q, &self.r.reacoes, self.s.maestria, self.s.nivel) else { continue }; notas.push(if c.descricao("").is_empty() { format!("{nome}: {q} {} no alvo", turnos::unidade(nome, *q)) } else if c.e("marcas") { format!("{nome}: +{q} {} no alvo", turnos::unidade(nome, *q)) } else { format!("{nome}, {q} {}: {}", turnos::unidade(nome, *q), c.descricao(&fisico)) }); if c.e("marcas") { self.acumular("Carregado", "marcas", "Electro", *q); } else { turnos::juntar(&mut self.pm().alvo_efeitos, vec![c]); } }
+                if linhas.is_empty() && notas.is_empty() { linhas.push("Já está ativada.".into()); } if linhas.is_empty() { linhas.push("Efeitos aplicados no alvo.".into()); }
+                extra = json!({"notas": notas, "linhas": [{"nome": "", "grupos": grupos}], "placas": [{"titulo": n, "dano": dano, "cor": "#2F3A5A", "texto": linhas.join("\n"), "margem": "", "acertou": true}], "alvo": null}); self.anotar(n, linhas.iter().chain(&notas).cloned().collect::<Vec<_>>().join("   •   ")); self.mudou();
+            }
+            "habAtivar" => {
+                let (k, liga) = (num(a, "num")?, a["liga"].as_bool().unwrap_or(false)); let x = self.pm().personalizadas.iter_mut().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?; let t = x.efeito_texto(); if liga && !x.pode_ativar() { return Err("Escreva o nome ou o que a habilidade faz antes.".into()); }
+                if x.efeito_ativo != liga { x.efeito_ativo = liga; let n = x.titulo(); self.anotar(format!("{n}: {}", if liga { "ativada" } else { "encerrada" }), t); self.mudou(); }
+            }
             "itemPasso" => { let (k, d) = (num(a, "num")?, num(a, "d")?.signum() as i32); if let Some(x) = self.pm().itens.iter_mut().find(|x| x.num as i64 == k) { x.quantidade = lim(x.quantidade + d, 0, 999_999); } self.mudou(); }
+            "informacoes" => return Ok(crate::visao::informacoes(&self.r)),
             "estoque" => return Ok(self.estoque()),
             "estoqueTirar" | "estoqueSalvar" | "estoqueApagar" | "estoqueImagem" => return self.mexer_estoque(nome, a),
             "estoqueCopia" => extra = self.por_copia(a)?,

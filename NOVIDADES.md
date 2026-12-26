@@ -2,6 +2,16 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 3.1
+
+- Na aba Combate, o quadro Usar habilidades tem as habilidades da classe e as personalizadas, prontas para usar.
+- As habilidades personalizadas podem ter um dado, um efeito temporário com bônus no Status e efeitos no alvo, como Queimadura, Congelamento, Atraso e Impedimento, com os turnos que você escolher.
+- As habilidades ativadas aparecem no Combate até você encerrar ou usar Fim do combate.
+- Nova aba Informações adicionais, com as Visões, os Caminhos e as Armas.
+- Na Mesa online, depois de entrar numa sala, as opções de criar e entrar somem, e o botão Sair da sala fica ao lado do nome do personagem.
+- O bloco das habilidades personalizadas ficou menor, e os status do Memosprite têm as mesmas cores dos do personagem.
+- Para jogar juntos na Mesa online, atualize todos os aparelhos para a 3.1.
+
 ## 3.0
 
 - Inventário novo: mochila, dinheiro com os botões de + e -, foto e quantidade em cada item, slots que aumentam conforme você adiciona e o total de itens no canto da tela.
