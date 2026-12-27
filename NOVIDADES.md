@@ -2,6 +2,11 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 3.2
+
+- Remover XP agora pode voltar de nível: cada remoção volta no máximo 1 nível e para no começo do nível anterior.
+- O dinheiro do Inventário agora se chama Nexis. Os valores continuam os mesmos.
+
 ## 3.1
 
 - Na aba Combate, o quadro Usar habilidades tem as habilidades da classe e as personalizadas, prontas para usar.

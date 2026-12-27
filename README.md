@@ -45,14 +45,14 @@ Ficam na aba **Mesa online**, são opcionais e não pedem cadastro: quem tem o c
 ## O que tem
 
 - **Ficha e Personagem:** atributos, status calculados, arma, rank e imagens.
-- **Inventário:** mochila com dinheiro, fotos e quantidades. **Do estoque** põe itens prontos ou criados por você; os da tag Mestre só aparecem para o mestre da mesa.
+- **Inventário:** mochila com Nexis (o dinheiro), fotos e quantidades. **Do estoque** põe itens prontos ou criados por você; os da tag Mestre só aparecem para o mestre da mesa.
 - **Combate:** acerto, crítico, reações elementais, habilidades, efeitos no alvo, bônus temporários, vida do alvo e registro.
 - **Habilidades personalizadas:** criadas por você, com dado, efeito temporário, bônus e efeitos no alvo.
 - **Informações adicionais:** o que faz cada Visão, Caminho e arma.
 - **Dados 3D:** giram, quicam e fazem som; os das reações usam as cores dos elementos.
 - **Set:** artefatos de 3 a 5 estrelas, com principal, secundários e Pontos de Aprimoramento por peça.
 - **Memosprite:** aparece para quem segue a Recordação.
-- **Habilidades, Nível e XP:** custos de energia, tabela de níveis editável.
+- **Habilidades, Nível e XP:** custos de energia, tabela de níveis editável, ganhar e remover XP. Cada remoção volta no máximo 1 nível.
 - **Regras:** podem ser importadas de novo a partir da planilha do sistema.
 
 ![Set](imagens/set.png)

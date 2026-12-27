@@ -428,8 +428,8 @@ impl Mesa {
             "estoqueItem" => { let c = self.copia_do_estoque(a)?; extra = self.por_copia(&c)?; }
             "dinheiroPasso" => { let d = num(a, "d")?.signum() as i32; let p = self.pm(); p.dinheiro = lim(p.dinheiro + d, 0, DINHEIRO_MAX); self.mudou(); }
             "xp" => { let n = num(a, "n")?; if n == 0 || n.abs() > 10_000_000 { return Err("Quantidade de XP inválida.".into()); } let antes = self.s.nivel;
-                // tirar XP para no começo do nível atual: nunca fica abaixo de 0 nem volta de nível
-                let piso = if n > 0 { 0 } else { self.cfg.niveis.iter().find(|x| x.nivel == antes).map_or(0, |x| x.xp).max(0) }; let p = self.pm(); p.xp = lim(p.xp + n as i32, piso.min(p.xp.max(0)), 100_000_000); self.mudou(); if self.s.nivel > antes { self.anotar(format!("Subiu para o nível {}", self.s.nivel), String::new()); } }
+                // tirar XP volta no máximo um nível por vez: para no começo do nível anterior e nunca fica abaixo de 0
+                let xp = self.p().xp; let piso = if n > 0 { 0 } else { self.cfg.niveis.iter().filter(|x| x.nivel < antes && x.xp < xp).max_by_key(|x| x.nivel).map_or(0, |x| x.xp).max(0) }; self.pm().xp = lim(xp + n as i32, piso, 100_000_000); self.mudou(); let agora = self.s.nivel; if agora != antes { self.anotar(format!("{} para o nível {agora}", if agora > antes { "Subiu" } else { "Voltou" }), String::new()); } }
             "nivelMais" => { let u = *self.cfg.niveis.iter().max_by_key(|n| n.nivel).ok_or("Tabela vazia.")?; self.cfg.niveis.push(NivelXp { nivel: u.nivel + 1, xp: (u.xp + 100 * u.nivel).min(100_000_000), pontos: u.pontos }); self.mudou(); }
             "nivelMenos" => { if self.cfg.niveis.len() > 1 { let m = self.cfg.niveis.iter().map(|n| n.nivel).max(); self.cfg.niveis.retain(|n| Some(n.nivel) != m); self.mudou(); } }
             "artefato" => {

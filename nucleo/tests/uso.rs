@@ -176,12 +176,17 @@ fn habilidade_causa_dado_e_efeito() {
     faz(&mut m, "fimCombate", json!({})); assert!(!m.p().personalizadas[0].efeito_ativo); assert!((nucleo::calc::bonus(m.p())[2] - 0.1).abs() < 1e-9); faz(&mut m, "habAtivar", json!({"num": k, "liga": true})); faz(&mut m, "anotarApagar", json!({"lista": "hab", "num": k})); assert!((nucleo::calc::bonus(m.p())[2] - 0.1).abs() < 1e-9); fs::remove_dir_all(d).unwrap();
 }
 
-/// tirar XP nunca passa de 0 nem faz voltar de nível
+/// tirar XP nunca passa de 0 e volta no máximo um nível por vez
 #[test]
-fn xp_travada() {
+fn xp_volta_um_nivel() {
     let d = pasta("xp"); let mut m = Mesa::abrir(&d, false).unwrap(); let x = |m: &mut Mesa, n: i64| { faz(m, "xp", json!({"n": n})); (m.p().xp, m.s.nivel) };
     assert_eq!(x(&mut m, -10_000_000), (0, 1)); assert_eq!(x(&mut m, 30), (30, 1)); assert_eq!(x(&mut m, -31), (0, 1));
-    for l in m.cfg.niveis.clone() { let falta = l.xp - m.p().xp; if falta > 0 { x(&mut m, falta as i64); } assert_eq!((m.p().xp, m.s.nivel), (l.xp, l.nivel)); assert_eq!(x(&mut m, -1), (l.xp, l.nivel), "no começo do nível não desce"); assert_eq!(x(&mut m, 5), (l.xp + 5, l.nivel)); assert_eq!(x(&mut m, -2), (l.xp + 3, l.nivel), "dentro do nível tira normal"); assert_eq!(x(&mut m, -9_999_999), (l.xp, l.nivel)); }
+    for l in m.cfg.niveis.clone() { let falta = l.xp - m.p().xp; if falta > 0 { x(&mut m, falta as i64); } assert_eq!((m.p().xp, m.s.nivel), (l.xp, l.nivel)); assert_eq!(x(&mut m, 5), (l.xp + 5, l.nivel)); assert_eq!(x(&mut m, -2), (l.xp + 3, l.nivel), "dentro do nível tira normal"); assert_eq!(x(&mut m, -3), (l.xp, l.nivel));
+        if l.nivel > 1 { let de = m.cfg.niveis.iter().find(|y| y.nivel == l.nivel - 1).unwrap().xp; assert_eq!(x(&mut m, -1), (l.xp - 1, l.nivel - 1), "abaixo do começo volta um nível"); assert!(m.log.iter().any(|r| r.titulo == format!("Voltou para o nível {}", l.nivel - 1))); x(&mut m, 1); assert_eq!(x(&mut m, -9_999_999), (de, l.nivel - 1), "só um nível por vez"); x(&mut m, (l.xp - de) as i64); } }
+    // o exemplo pedido: nível 3 com 300, tirar 400 volta para o nível 2; de novo, para o nível 1
+    let tudo = m.p().xp; for _ in 0..19 { x(&mut m, -9_999_999); } assert!(tudo > 0); assert_eq!((m.p().xp, m.s.nivel), (0, 1)); assert_eq!(x(&mut m, 300), (300, 3)); assert_eq!(x(&mut m, -400), (100, 2)); assert_eq!(x(&mut m, -400), (0, 1)); assert_eq!(x(&mut m, -400), (0, 1));
+    // a tabela fora de ordem não trava
+    x(&mut m, 19_000); m.cfg.niveis[2].xp = 50; for _ in 0..25 { x(&mut m, -9_999_999); } assert_eq!((m.p().xp, m.s.nivel), (0, 1));
     assert!(m.salvar()); drop(m); fs::remove_dir_all(d).unwrap();
 }
 
