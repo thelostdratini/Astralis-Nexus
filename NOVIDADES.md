@@ -2,6 +2,11 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 3.4
+
+- A pasta Reações, em Informações adicionais, está separada por elemento e tem tags: escolha um elemento para ver as reações dele, ou dois para ver a reação entre eles.
+- O texto da reação Floresta Congelada está completo.
+
 ## 3.3
 
 - A aba Informações adicionais agora tem a pasta Reações: as 45 reações, com os dois elementos, o dano e o que cada uma faz.

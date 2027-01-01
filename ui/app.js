@@ -213,6 +213,22 @@ function ajuste(nome, alvo, menos, mais) {
 }
 function registro() { const s = h('div'); let topo = -1; ligar(() => { const l = V.log; if (!l.length) { if (topo !== 0) { s.replaceChildren(dica('As rolagens aparecem aqui.')); topo = 0; } return; } if (l[0][0] === topo) return; if (topo <= 0) s.replaceChildren(); const novas = l.filter(x => x[0] > topo); s.prepend(...novas.map(x => h('div.reg', null, h('b', { textContent: x[1] + '  ' + x[2] }), h('div', { textContent: x[3] })))); while (s.children.length > 25) s.lastChild.remove(); topo = l[0][0]; }); return s; }
 
+/** a tag de um elemento: [nome, cor] */
+function etiqueta([nome, cor], tipo = 'span', p = null) { const e = h(tipo + '.elm', p, h('img', { src: 'visao_' + nome.replace('á', 'a') + '.png', alt: '' }), h('span', { textContent: nome })); e.style.setProperty('--c', cor); e.style.setProperty('--f', cor + '2E'); return e; }
+/** reações separadas por elemento, com as tags para escolher um ou dois. O que não tem tag fica como está */
+function porElemento(itens, cartoes) {
+  if (!itens.some(x => x.tags)) return cartoes;
+  const grupos = new Map, els = new Map; itens.forEach((x, i) => { const t = x.tags[0]; if (!grupos.has(t[0])) grupos.set(t[0], [t, []]); grupos.get(t[0])[1].push(cartoes[i]); for (const y of x.tags) els.set(y[0], y); });
+  let sel = []; const conta = h('div.dica', { 'aria-live': 'polite' }), titulos = [...grupos.values()].map(([t]) => h('div.titelm', null, etiqueta(t)));
+  const todas = h('button.elm', { type: 'button', textContent: 'Todas', onclick: () => { sel = []; mostra(); } }), bs = [...els.values()].map(t => [t[0], etiqueta(t, 'button', { type: 'button', onclick: () => { sel = sel.includes(t[0]) ? sel.filter(s => s !== t[0]) : [...sel.slice(0, 1), t[0]]; mostra(); } })]);
+  const mostra = () => {
+    let n = 0; itens.forEach((x, i) => { const v = sel.every(s => x.tags.some(t => t[0] === s)); cartoes[i].hidden = !v; n += v; }); titulos.forEach(t => t.hidden = sel.length > 0);
+    todas.setAttribute('aria-pressed', String(!sel.length)); for (const [e, b] of bs) b.setAttribute('aria-pressed', String(sel.includes(e)));
+    conta.textContent = sel.length ? `${n} ${n === 1 ? 'reação' : 'reações'} ${sel.length === 2 ? 'entre ' + sel.join(' e ') : 'com ' + sel[0]}` : 'Escolha um elemento para ver todas as reações dele, ou dois para ver a reação entre eles.';
+  }; mostra();
+  return [h('div.filtro', null, h('div.elms', null, todas, bs.map(b => b[1])), conta), ...[...grupos.values()].flatMap(([, c], i) => [titulos[i], ...c])];
+}
+
 // pastas que abrem e fecham; dentro delas, cada item também. O aparelho lembra as pastas abertas
 function pgInfo() {
   const sobre = { 'Visões': 'O elemento do personagem: o efeito de cada um e as reações com os outros.', 'Caminhos': 'O caminho do personagem: os bônus e as habilidades de cada um.', 'Armas': 'O tipo de arma: as passivas, o ataque especial e o atributo do dano.', 'Reações': 'O encontro de dois elementos: o dano e o que cada reação faz.' }, ordem = Object.keys(sobre);
@@ -220,7 +236,7 @@ function pgInfo() {
   const q = h('div.pastas'), aberta = v => { try { if (v === undefined) { const x = localStorage.getItem('pasta'); return x === null ? ordem[0] : x; } localStorage.setItem('pasta', v); } catch { } return ordem[0]; };
   const abriu = (p, a) => { if (a) for (const x of q.children) if (x.dataset.p !== p && !x.classList.contains('fechado')) x.firstChild.click(); aberta(a ? p : ''); };
   const dobra = (cls, topo, dentro, aberto, muda = () => { }) => { const e = h('section.' + cls), b = h('button.dobra', { type: 'button', onclick: () => { poe(e.classList.contains('fechado')); muda(!e.classList.contains('fechado')); } }, topo, h('i', { 'aria-hidden': 'true' })), poe = a => { e.classList.toggle('fechado', !a); b.setAttribute('aria-expanded', String(a)); b.title = a ? 'Reduzir' : 'Expandir'; }; e.append(b, dentro); poe(aberto); return e; };
-  agir('informacoes').then(l => { if (!l) return; l.sort((a, b) => ordem.indexOf(a.nome) - ordem.indexOf(b.nome)); const inicio = aberta(); q.append(...l.map(p => { const e = dobra('pasta', h('span', null, h('b', { textContent: p.nome }), h('small', { textContent: sobre[p.nome] })), h('div.miolo', null, p.itens.map(x => dobra('ficha', h('span', null, ...[x.visao, x.visao2].filter(Boolean).map(v => h('img', { src: 'visao_' + v.replace('á', 'a') + '.png', alt: '' })), h('span', null, h('b', { textContent: x.nome }), h('small', { textContent: x.sub }))), h('div.miolo', null, x.linhas.map(([a, b]) => h('p', null, h('b', { textContent: a }), h('span', { textContent: b })))), false))), p.nome === inicio, a => abriu(p.nome, a)); e.dataset.p = p.nome; return e; })); });
+  agir('informacoes').then(l => { if (!l) return; l.sort((a, b) => ordem.indexOf(a.nome) - ordem.indexOf(b.nome)); const inicio = aberta(); q.append(...l.map(p => { const e = dobra('pasta', h('span', null, h('b', { textContent: p.nome }), h('small', { textContent: sobre[p.nome] })), h('div.miolo', null, porElemento(p.itens, p.itens.map(x => dobra('ficha', h('span', null, x.visao ? h('img', { src: 'visao_' + x.visao.replace('á', 'a') + '.png', alt: '' }) : null, h('span', null, h('b', { textContent: x.nome }), x.tags ? h('span.elms', null, x.tags.map(t => etiqueta(t))) : h('small', { textContent: x.sub }))), h('div.miolo', null, x.linhas.map(([a, b]) => h('p', null, h('b', { textContent: a }), h('span', { textContent: b })))), false)))), p.nome === inicio, a => abriu(p.nome, a)); e.dataset.p = p.nome; return e; })); });
   return q;
 }
 let resultado = null, mesaAtaque = null, mesaLivre = null;
