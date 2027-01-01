@@ -71,6 +71,13 @@ impl Mesa {
     pub fn energia(&self) -> i32 { self.s.energia_max() - self.p().energia_gasta }
     pub fn vida_memo(&self) -> i32 { self.sm.vida_max() - self.p().memo_vida_perdida }
     pub fn pontos(&self) -> i32 { calc::pontos(&self.cfg.niveis, self.s.nivel, self.p(), self.cfg.pontos_iniciais) }
+    /// com a Mesa online ligada, o jogador não apaga habilidades: só o mestre, na ficha dele ou na do jogador
+    pub fn apaga_habilidade(&self) -> bool { self.nuvem.sala.is_empty() || !self.nuvem.mestre.is_empty() }
+    /// rola cada dado da lista: o número grande (só com um dado), as contas e os dados para a tela
+    fn rolar_lista(&mut self, l: &[String]) -> (String, String, Vec<Value>) {
+        let r: Vec<_> = l.iter().map(|e| (e, self.dado.avaliar(e, 0.0))).collect(); let conta: Vec<String> = r.iter().map(|(_, x)| format!("{} = {}", x.texto, x.total)).collect();
+        (if r.len() == 1 { r[0].1.total.to_string() } else { String::new() }, conta.join("\n"), r.iter().filter(|(_, x)| !x.dados.is_empty()).map(|(e, x)| json!({"nome": e, "fase": 2, "total": x.dados.len(), "pecas": comuns(x)})).collect())
+    }
     pub fn reacao(&self) -> Option<&Reacao> { let p = self.p(); if p.alvo_elemento.is_empty() { None } else { self.r.achar(&regras::elem(&p.visao), &p.alvo_elemento) } }
     pub fn pode_desfazer_set(&self) -> bool { self.set_antes.as_ref().is_some_and(|(id, depois, _)| *id == self.p().id && *depois == self.p().artefatos) }
 
@@ -387,14 +394,15 @@ impl Mesa {
             }
             // habilidades personalizadas e inventário
             "anotarNovo" | "anotarApagar" => {
+                let (apaga_hab, self_pode) = (nome == "anotarApagar" && txt(a, "lista")? == "hab", self.apaga_habilidade());
                 let l = match txt(a, "lista")? { "hab" => &mut self.pm().personalizadas, "item" => &mut self.pm().itens, _ => return Err("Lista desconhecida.".into()) };
-                if nome == "anotarNovo" { if l.len() >= 300 { return Err("A lista está cheia: o limite é 300.".into()); } let x = Anotado::default(); extra = json!({"num": x.num}); l.push(x); } else { let k = num(a, "num")?; let volta: i32 = l.iter().filter(|x| x.num as i64 == k).map(|x| x.exp).sum(); l.retain(|x| x.num as i64 != k); let p = self.pm(); p.exp_hab = lim(p.exp_hab + volta, 0, EXP_MAX); } self.mudou();
+                if apaga_hab && !self_pode { return Err("Na mesa online, só o mestre apaga habilidades.".into()); } if nome == "anotarNovo" { if l.len() >= 300 { return Err("A lista está cheia: o limite é 300.".into()); } let x = Anotado::default(); extra = json!({"num": x.num}); l.push(x); } else { let k = num(a, "num")?; let volta: i32 = l.iter().filter(|x| x.num as i64 == k).map(|x| x.exp).sum(); l.retain(|x| x.num as i64 != k); let p = self.pm(); p.exp_hab = lim(p.exp_hab + volta, 0, EXP_MAX); } self.mudou();
             }
             // o que a habilidade personalizada causa
             "habRolar" => {
-                let k = num(a, "num")?; let x = self.p().personalizadas.iter().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?; let (n, e) = (x.titulo(), x.dado.trim().to_string()); if !dado::valido(&e) { return Err("Escreva o dado antes. Exemplos: 1d20 ou 2d6 + 3.".into()); }
-                let r = self.dado.avaliar(&e, 0.0); let conta = format!("{} = {}", r.texto, r.total); let grupos = if r.dados.is_empty() { vec![] } else { vec![json!({"nome": e, "fase": 2, "total": r.dados.len(), "pecas": comuns(&r)})] };
-                extra = json!({"notas": [], "linhas": [{"nome": "", "grupos": grupos}], "placas": [{"titulo": n, "dano": r.total.to_string(), "cor": "#2F3A5A", "texto": conta, "margem": "", "acertou": true}], "alvo": null}); self.anotar(n, conta);
+                let k = num(a, "num")?; let x = self.p().personalizadas.iter().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?; let (n, l) = (x.titulo(), x.rolagens()); if l.is_empty() { return Err("Escreva o dado antes. Exemplos: 1d20 ou 2d6 + 3.".into()); }
+                let (dano, conta, grupos) = self.rolar_lista(&l);
+                extra = json!({"notas": [], "linhas": [{"nome": "", "grupos": grupos}], "placas": [{"titulo": n, "dano": dano, "cor": "#2F3A5A", "texto": conta, "margem": "", "acertou": true}], "alvo": null}); self.anotar(n, conta);
             }
             "habStatus" => {
                 let (k, v) = (num(a, "num")?, txt(a, "valor")?.to_string()); if !v.is_empty() && !calc::STATUS_BONUS.contains(&v.as_str()) { return Err("Essa opção não existe.".into()); }
@@ -409,9 +417,9 @@ impl Mesa {
             // usar no combate: rola o dado, ativa o efeito temporário e aplica os efeitos no alvo
             "habUsar" => {
                 let k = num(a, "num")?; let h = self.p().personalizadas.iter().find(|x| x.num as i64 == k).ok_or("Habilidade desconhecida.")?.clone(); if !h.pode_ativar() { return Err("Escreva o nome ou o que a habilidade faz antes.".into()); }
-                let (n, e, t) = (h.titulo(), h.dado.trim().to_string(), h.efeito_texto()); let (mut linhas, mut dano, mut grupos, mut notas) = (Vec::new(), String::new(), Vec::new(), Vec::new());
-                if dado::valido(&e) { let r = self.dado.avaliar(&e, 0.0); linhas.push(format!("{} = {}", r.texto, r.total)); dano = r.total.to_string(); if !r.dados.is_empty() { grupos.push(json!({"nome": e, "fase": 2, "total": r.dados.len(), "pecas": comuns(&r)})); } }
-                if !h.efeito_ativo && (!t.is_empty() || (dano.is_empty() && h.aplica.is_empty())) { if let Some(x) = self.pm().personalizadas.iter_mut().find(|x| x.num as i64 == k) { x.efeito_ativo = true; } linhas.push(if t.is_empty() { "Ativada.".into() } else { format!("Ativada: {t}") }); }
+                let (n, l, t) = (h.titulo(), h.rolagens(), h.efeito_texto()); let (mut linhas, mut dano, mut grupos, mut notas) = (Vec::new(), String::new(), Vec::new(), Vec::new());
+                if !l.is_empty() { let conta; (dano, conta, grupos) = self.rolar_lista(&l); linhas.push(conta); }
+                if !h.efeito_ativo && (!t.is_empty() || (l.is_empty() && h.aplica.is_empty())) { if let Some(x) = self.pm().personalizadas.iter_mut().find(|x| x.num as i64 == k) { x.efeito_ativo = true; } linhas.push(if t.is_empty() { "Ativada.".into() } else { format!("Ativada: {t}") }); }
                 let fisico = self.fisico().1; for (nome, q) in &h.aplica { let Some(c) = turnos::da_habilidade(nome, *q, &self.r.reacoes, self.s.maestria, self.s.nivel) else { continue }; notas.push(if c.descricao("").is_empty() { format!("{nome}: {q} {} no alvo", turnos::unidade(nome, *q)) } else if c.e("marcas") { format!("{nome}: +{q} {} no alvo", turnos::unidade(nome, *q)) } else { format!("{nome}, {q} {}: {}", turnos::unidade(nome, *q), c.descricao(&fisico)) }); if c.e("marcas") { self.acumular("Carregado", "marcas", "Electro", *q); } else { turnos::juntar(&mut self.pm().alvo_efeitos, vec![c]); } }
                 if linhas.is_empty() && notas.is_empty() { linhas.push("Já está ativada.".into()); } if linhas.is_empty() { linhas.push("Efeitos aplicados no alvo.".into()); }
                 extra = json!({"notas": notas, "linhas": [{"nome": "", "grupos": grupos}], "placas": [{"titulo": n, "dano": dano, "cor": "#2F3A5A", "texto": linhas.join("\n"), "margem": "", "acertou": true}], "alvo": null}); self.anotar(n, linhas.iter().chain(&notas).cloned().collect::<Vec<_>>().join("   •   ")); self.mudou();

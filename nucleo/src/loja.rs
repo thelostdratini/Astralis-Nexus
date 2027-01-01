@@ -15,6 +15,8 @@ impl Default for Artefato { fn default() -> Self { Artefato { estrelas: 0, total
 pub struct Anotado { pub num: usize, pub nome: String, pub descricao: String, pub quantidade: i32, /** EXP gasto na habilidade */ pub exp: i32, /** foto do item */ pub imagem: String, /** o que a habilidade causa: o dado, o texto do efeito temporário e o bônus dele no Status */ pub dado: String, pub efeito: String, pub efeito_status: String, pub efeito_valor: f64, pub efeito_ativo: bool, /** o que aplica no alvo: um nome de `turnos::DA_HABILIDADE` e quantos turnos */ pub aplica: Vec<(String, i32)> }
 impl Anotado {
     pub fn titulo(&self) -> String { let n = self.nome.trim(); if n.is_empty() { "Habilidade sem nome".into() } else { n.into() } }
+    /// o que dá para rolar: o campo Dado ou, sem ele, os dados escritos na descrição e no efeito. Cada um tem a sua soma
+    pub fn rolagens(&self) -> Vec<String> { let d = self.dado.trim(); if crate::dado::valido(d) { vec![d.into()] } else { crate::dado::Dado::no_texto(&format!("{}\n{}", self.descricao, self.efeito)) } }
     /// basta ter algo escrito para poder ativar; o efeito é opcional
     pub fn pode_ativar(&self) -> bool { [&self.nome, &self.descricao, &self.dado].iter().any(|t| !t.trim().is_empty()) || !self.efeito_texto().is_empty() || !self.aplica.is_empty() }
     /// o efeito temporário numa linha: o bônus e o texto

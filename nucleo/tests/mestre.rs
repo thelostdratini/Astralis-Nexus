@@ -23,6 +23,15 @@ fn cargo_vem_do_codigo() {
     faz(&m, "mesaLigar", json!({"codigo": "ZZZZEFGH"})); assert_eq!(trancar(&m).nuvem.mestre, ""); faz(&m, "mesaSair", json!({})); fim([m, b]);
 }
 
+/// na Mesa online o jogador não apaga habilidade; o mestre apaga a dele e a do jogador. Fora da mesa, cada um apaga a sua
+#[test]
+fn so_o_mestre_apaga_habilidade_na_mesa() {
+    let (m, b) = dois("apaga"); let nova = |x: &Mutex<Mesa>, n: &str| { let k = faz(x, "anotarNovo", json!({"lista": "hab"}))["x"]["num"].as_u64().unwrap(); poe(x, &format!("habNome.{k}"), n); k }; let apaga = |x: &Mutex<Mesa>, k: u64| chamar(x, "anotarApagar", &json!({"lista": "hab", "num": k}));
+    let (a, c) = (nova(&b, "Corte"), nova(&b, "Salto")); assert!(apaga(&b, a).unwrap_err().contains("só o mestre")); assert_eq!(trancar(&b).p().personalizadas.len(), 2); faz(&b, "anotarNovo", json!({"lista": "item"})); let i = trancar(&b).p().itens[0].num; faz(&b, "anotarApagar", json!({"lista": "item", "num": i}));
+    let do_mestre = nova(&m, "Minha"); apaga(&m, do_mestre).unwrap(); chega(&m, &b); let k = trancar(&m).visita.as_ref().unwrap().mesa.p().personalizadas[0].num as u64; apaga(&m, k).unwrap(); manda(&m, &b);
+    { let s = trancar(&b); let l = &s.p().personalizadas; assert_eq!(l.iter().map(|x| x.nome.as_str()).collect::<Vec<_>>(), ["Salto"]); } faz(&b, "mesaSair", json!({})); let _ = c; let k = trancar(&b).p().personalizadas[0].num as u64; apaga(&b, k).unwrap(); assert!(trancar(&b).p().personalizadas.is_empty()); fim([m, b]);
+}
+
 #[test]
 fn mestre_muda_e_nada_se_perde() {
     let (m, b) = dois("muda"); for (n, d) in [("Poção", "cura"), ("Corda", "10 m")] { faz(&b, "anotarNovo", json!({"lista": "item"})); let k = trancar(&b).p().itens.last().unwrap().num; poe(&b, &format!("itemNome.{k}"), n); poe(&b, &format!("itemDescricao.{k}"), d); }

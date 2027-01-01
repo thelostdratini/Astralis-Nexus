@@ -78,6 +78,8 @@ impl Dado {
         if let Some((r, maestria)) = reacao { g.dano_reacao = self.avaliar(&r.dano, maestria); g.reacao = Some(r.clone()); }
         g
     }
+    /// os dados que a pessoa escreveu no meio de um texto, no máximo 10
+    pub fn no_texto(t: &str) -> Vec<String> { NO_TEXTO.find_iter(t).flatten().map(|m| m.as_str().to_string()).filter(|t| valido(t)).take(10).collect() }
     /// rola os dados escritos no texto de uma habilidade
     pub fn rolar_no_texto(&mut self, efeito: &str) -> Vec<(String, Rolagem)> {
         let termos: Vec<String> = NO_TEXTO.find_iter(efeito).flatten().map(|m| m.as_str().to_string()).collect();

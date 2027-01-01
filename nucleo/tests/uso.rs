@@ -156,6 +156,15 @@ fn informacoes_adicionais() {
     assert_eq!(q(2).iter().map(|x| x["linhas"].as_array().unwrap().iter().filter(|p| p[0] != "Bônus").count()).sum::<usize>(), m.r.habilidades.len()); for x in q(0) { assert_eq!(x["linhas"][1][1].as_str().unwrap().lines().count(), 9, "{x}"); } fs::remove_dir_all(d).unwrap();
 }
 
+/// sem o campo Dado, rolam os dados escritos na descrição e no efeito, cada um com a sua soma
+#[test]
+fn habilidade_rola_os_dados_do_texto() {
+    let d = pasta("dadotexto"); let mut m = Mesa::abrir(&d, false).unwrap(); let k = faz(&mut m, "anotarNovo", json!({"lista": "hab"}))["x"]["num"].clone(); m.dado.rolar = Box::new(|_| 3); let rola = |m: &mut Mesa| faz(m, "habRolar", json!({"num": k}))["x"]["placas"][0].clone(); let mostra = |m: &mut Mesa| faz(m, "estado", json!({}))["v"]["personalizadasEfeito"][0]["rola"].clone();
+    let poe = |m: &mut Mesa, c: &str, t: &str| { faz(m, "escrever", json!({"campo": format!("{c}.{k}"), "texto": t, "fim": true})); }; poe(&mut m, "habDescricao", "Sem dados, 999999d6 não vale"); assert_eq!(mostra(&mut m), ""); assert!(m.api("habRolar", &json!({"num": k})).is_err());
+    poe(&mut m, "habDescricao", "Causa 2d6 + 1 de dano"); assert_eq!(mostra(&mut m), "2d6 + 1"); assert_eq!(rola(&mut m)["dano"], "7"); poe(&mut m, "habEfeito", "cura 1d4"); let x = rola(&mut m); assert_eq!((&x["dano"], x["texto"].as_str().unwrap().lines().count()), (&json!(""), 2)); assert_eq!(mostra(&mut m), "2d6 + 1, 1d4");
+    let u = faz(&mut m, "habUsar", json!({"num": k}))["x"].clone(); assert_eq!(u["linhas"][0]["grupos"].as_array().unwrap().len(), 2); assert!(m.p().personalizadas[0].efeito_ativo); poe(&mut m, "habDado", "1d20"); assert_eq!(mostra(&mut m), "1d20"); assert_eq!(rola(&mut m)["dano"], "3"); fs::remove_dir_all(d).unwrap();
+}
+
 /// o que a habilidade única causa: rolar o dado e ligar o efeito temporário, com bônus no Status
 #[test]
 fn habilidade_causa_dado_e_efeito() {

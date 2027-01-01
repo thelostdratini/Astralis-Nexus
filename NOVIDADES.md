@@ -2,6 +2,13 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 3.5
+
+- Habilidades personalizadas: a seta ao lado do nome deixa a habilidade compacta, só com o nome, o efeito resumido e o botão de rolar os dados.
+- Sem o campo Dado, a habilidade rola os dados escritos na descrição e no efeito.
+- Na Mesa online, só o mestre apaga habilidades, também na ficha dos jogadores. Fora da mesa, cada um apaga as suas.
+- Corrigido: em alguns celulares, os dados apareciam cortados.
+
 ## 3.4
 
 - A pasta Reações, em Informações adicionais, está separada por elemento e tem tags: escolha um elemento para ver as reações dele, ou dois para ver a reação entre eles.

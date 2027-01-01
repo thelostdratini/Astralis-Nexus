@@ -24,7 +24,7 @@ const Dados = (() => {
     // ler o tamanho obriga a tela a se recalcular, então só é lido ao aparecer e quando a janela muda
     medir() { return this.lado = Math.max(1, this.cv.clientWidth || 100); }
     desenhar(m) {
-      const lado = this.lado || this.medir(), px = Math.round(lado * Math.min(2, Math.max(1, window.devicePixelRatio || 1))); if (this.cv.width !== px) this.cv.width = this.cv.height = px;
+      const lado = this.lado || this.medir(), px = Math.round(lado * Math.min(2, Math.max(1, window.devicePixelRatio || 1))); if (this.cv.width !== px || this.cv.height !== px) this.cv.width = this.cv.height = px; // a tela nasce com 300 x 150: olhar só a largura cortava o dado de 300
       const g = this.g || (this.g = this.cv.getContext('2d')), e = px / 100 * 163.5; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px); g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
       const P = v => { const k = e / (4.4 - v[2]); return [px / 2 + v[0] * k, px / 2 - v[1] * k]; };
       this.fs.forEach((f, i) => {
