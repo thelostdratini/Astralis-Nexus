@@ -2,6 +2,10 @@
 
 O texto de cada versão aparece na release e no aviso de atualização do programa.
 
+## 3.3
+
+- A aba Informações adicionais agora tem a pasta Reações: as 45 reações, com os dois elementos, o dano e o que cada uma faz.
+
 ## 3.2
 
 - Remover XP agora pode voltar de nível: cada remoção volta no máximo 1 nível e para no começo do nível anterior.

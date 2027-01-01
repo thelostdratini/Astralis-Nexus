@@ -99,7 +99,9 @@ pub fn informacoes(r: &regras::Regras) -> Value {
     let caminhos: Vec<Value> = r.classes.iter().map(|c| { let b = r.bonus_classe.get(c).copied().unwrap_or_default(); let mais: Vec<String> = [("Vida", 0), ("Energia", 0), ("Precisão", 1), ("Maestria Elemental", 0), ("Defesa", 0), ("Dano Crítico", 1)].iter().zip(b).filter(|(_, v)| *v != 0.0).map(|((n, p), v)| format!("{}{} de {n}", if v > 0.0 { "+" } else { "" }, if *p == 1 { pc(v) } else { nm(v) })).collect();
         let mut l: Vec<Value> = if mais.is_empty() { vec![] } else { vec![linha("Bônus", mais.join("\n"))] }; l.extend(r.habilidades.iter().filter(|h| h.classe == *c).map(|h| linha(&h.nome, format!("{}{}\n{}", h.tipo, if h.custo > 0 { format!("  •  {} de energia", h.custo) } else { String::new() }, h.efeito))));
         item(c, mais.join("  •  "), "", l) }).collect();
-    json!([{"nome": "Visões", "itens": visoes}, {"nome": "Armas", "itens": armas}, {"nome": "Caminhos", "itens": caminhos}])
+    let reacoes: Vec<Value> = r.reacoes.iter().map(|x| { let mut l = vec![linha("Dano", if x.dano == "-" || x.dano.is_empty() { "Sem dano, só o efeito".into() } else { x.dano.clone() })]; if !x.efeito.is_empty() { l.push(linha("O que faz", x.efeito.clone())); }
+        let mut i = item(&x.nome, format!("{} + {}", x.e1, x.e2), &x.e1, l); i["visao2"] = json!(x.e2); i }).collect();
+    json!([{"nome": "Visões", "itens": visoes}, {"nome": "Armas", "itens": armas}, {"nome": "Caminhos", "itens": caminhos}, {"nome": "Reações", "itens": reacoes}])
 }
 /// a barra de EXP de uma habilidade: nível, quanto já tem no nível, quanto precisa e o total gasto
 fn exp_hab(x: i32) -> Value { use crate::loja::EXP_HAB as N; json!({"nivel": x / N, "tem": x % N, "de": N, "total": x}) }

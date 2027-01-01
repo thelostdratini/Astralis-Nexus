@@ -48,7 +48,7 @@ Ficam na aba **Mesa online**, são opcionais e não pedem cadastro: quem tem o c
 - **Inventário:** mochila com Nexis (o dinheiro), fotos e quantidades. **Do estoque** põe itens prontos ou criados por você; os da tag Mestre só aparecem para o mestre da mesa.
 - **Combate:** acerto, crítico, reações elementais, habilidades, efeitos no alvo, bônus temporários, vida do alvo e registro.
 - **Habilidades personalizadas:** criadas por você, com dado, efeito temporário, bônus e efeitos no alvo.
-- **Informações adicionais:** o que faz cada Visão, Caminho e arma.
+- **Informações adicionais:** o que faz cada Visão, Caminho, arma e reação.
 - **Dados 3D:** giram, quicam e fazem som; os das reações usam as cores dos elementos.
 - **Set:** artefatos de 3 a 5 estrelas, com principal, secundários e Pontos de Aprimoramento por peça.
 - **Memosprite:** aparece para quem segue a Recordação.
